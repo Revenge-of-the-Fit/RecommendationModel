@@ -63,11 +63,19 @@ switch() { dc "$first" run --rm --no-deps -T model-update src/deployment.py swit
 update "$first"
 probe "$first" http://127.0.0.1:8082
 switch "$next"
-probe "$first" http://gateway:8082 --gateway
+if ! probe "$first" http://gateway:8082 --gateway; then
+    echo 'First public safety check failed. Restoring the previous primary.' >&2
+    switch "$primary"
+    exit 1
+fi
 update "$second"
 probe "$second" http://127.0.0.1:8082
 switch "$primary"
-probe "$second" http://gateway:8082 --gateway
+if ! probe "$second" http://gateway:8082 --gateway; then
+    echo 'Final public safety check failed. Restoring the verified standby.' >&2
+    switch "$next"
+    exit 1
+fi
 while read -r before temporary after path; do
     if [[ $path != monitoring/* ]]; then install -D -m 644 "$bundle/$path" "/home/production/$path"; fi
 done < "$bundle/host-manifest"
