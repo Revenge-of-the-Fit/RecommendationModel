@@ -18,6 +18,15 @@ dc() {
 }
 release=$(cat "$bundle/revision")
 (cd "$bundle" && sha256sum --quiet -c checksums)
+install_panel() {
+    local provision
+    provision=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/etc/grafana/provisioning"}}{{.Source}}{{end}}{{end}}' "$(box grafana)") || return 1
+    [[ -n $provision ]] || { echo 'Grafana provisioning mount unavailable.' >&2; return 1; }
+    python3 "$bundle/scripts/install_content_filter_panel.py" "$provision/dashboards/m3-production.json" \
+        "$bundle/monitoring/grafana/provisioning/dashboards/m3-production.json"
+}
+if [[ ${1:-} == --dashboard-only && $# == 1 ]]; then install_panel; exit; fi
+[[ $# == 0 ]] || { echo 'Usage: deploy_content_filter.sh [--dashboard-only]' >&2; exit 2; }
 primary=$(curl -fsS --max-time 5 http://127.0.0.1:8082/health/routing | python3 -c '
 import json,sys
 r=json.load(sys.stdin)
@@ -25,15 +34,11 @@ if r.get("experiment") or r["secondary_percent"] or r["primary"] not in ("blue",
     sys.exit("Coordinate the active experiment or split before rolling out.")
 print(r["primary"])')
 if [[ $primary == blue ]]; then first=api-green; second=api; next=green; else first=api; second=api-green; next=blue; fi
-provision=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/etc/grafana/provisioning"}}{{.Source}}{{end}}{{end}}' "$(box grafana)")
-dashboard="$provision/dashboards/m3-production.json"
-test -n "$provision" && test -f "$dashboard"
 # Protect host-side changes, including colleagues' work on the shared VM.
 while read -r before temporary after path; do
     file="/home/production/$path"
-    if [[ $path == monitoring/* ]]; then file=$dashboard; fi
     actual=absent
-    if [[ -f $file ]]; then actual=$(sha256sum "$file" | cut -d' ' -f1); fi
+    if [[ -f $file ]]; then actual=$(sed 's/\r$//' "$file" | sha256sum | cut -d' ' -f1); fi
     [[ $actual == "$before" || $actual == "$temporary" || $actual == "$after" ]] || {
         echo "Local changes to $file. Stopped before rollout."; exit 1; }
 done < "$bundle/host-manifest"
@@ -77,9 +82,13 @@ if ! probe "$second" http://gateway:8082 --gateway; then
     exit 1
 fi
 while read -r before temporary after path; do
-    if [[ $path != monitoring/* ]]; then install -D -m 644 "$bundle/$path" "/home/production/$path"; fi
+    install -D -m 644 "$bundle/$path" "/home/production/$path"
 done < "$bundle/host-manifest"
+echo "Permanent policy verified on both slots and the public gateway at $(date -u +%FT%TZ)."
 update monitoring
-install -m 644 "$bundle/monitoring/grafana/provisioning/dashboards/m3-production.json" "$dashboard"
 curl --retry 15 --retry-connrefused --retry-delay 1 -fsS --max-time 5 http://127.0.0.1:9091/metrics | grep '^mlip_content_filtered_share '
+if ! install_panel; then
+    echo 'API verification succeeded. To retry the Grafana change alone, run this script with --dashboard-only.' >&2
+    exit 1
+fi
 echo 'Both slots and the public gateway passed. Grafana reloads its dashboard within a minute.'

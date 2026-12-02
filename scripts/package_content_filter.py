@@ -27,8 +27,9 @@ def package(dest):
     changed = git("diff", "--diff-filter=AM", "--name-only", BASE, revision, "--", "src").decode().splitlines()
     if "src/us_content_ratings.csv" not in changed:
         raise SystemExit("Check out the committed permanent filter first")
-    runtime = sorted(changed + ["scripts/probe_content_filter.py", DASH])
-    extra = ["scripts/deploy_content_filter.sh", "scripts/capture_content_safety.sh"]
+    runtime = sorted(changed + ["scripts/probe_content_filter.py"])
+    extra = [DASH, "scripts/deploy_content_filter.sh", "scripts/capture_content_safety.sh",
+             "scripts/install_content_filter_panel.py", "scripts/check_content_evidence.py"]
     files = {p: git("show", revision+":"+p) for p in runtime+extra}
     manifest = [f"{prior_hash(BASE,p)} {prior_hash(TEMP,p)} {hashlib.sha256(files[p]).hexdigest()} {p}" for p in runtime]
     files["host-manifest"] = ("\n".join(manifest)+"\n").encode()

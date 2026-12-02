@@ -5,13 +5,31 @@ bundle=$(cd "$(dirname "$0")/.." && pwd)
 phase=${1:?Pass temporary, before, or permanent}
 shift
 [[ $phase =~ ^(temporary|before|permanent)$ ]]
-out=$(mktemp -d "$HOME/m4-$phase-$(date -u +%Y%m%dT%H%M%SZ)-XXXX")
+python3 - "$phase" "$@" <<'PY'
+import argparse, sys
+from datetime import datetime
+phase = sys.argv[1]
+parser = argparse.ArgumentParser(prog="capture_content_safety.sh "+phase)
+if phase == "before":
+    parser.add_argument("--before", required=True, type=lambda v: datetime.fromisoformat(v.replace("Z", "+00:00")),
+                        help="UTC timestamp from before containment, e.g. 2026-12-02T01:00:00+00:00")
+parser.add_argument("--limit", type=int, default=2000)
+args = parser.parse_args(sys.argv[2:])
+if not 1 <= args.limit <= 20000 or (phase == "before" and args.before.utcoffset() is None):
+    parser.error("Use a timezone-aware cutoff and a sample limit from 1 to 20000")
+PY
+out=$(mktemp -d "$HOME/m4-incomplete-$phase-$(date -u +%Y%m%dT%H%M%SZ)-XXXX")
+final="$HOME/m4-${out##*/m4-incomplete-}"
 box=recommendationmodel-api-1
 date -u +%FT%TZ > "$out/captured-utc.txt"
 curl -fsS --max-time 5 http://127.0.0.1:8082/health/routing > "$out/routing.json"
 for port in 8083 8084; do
     curl -fsS --max-time 5 "http://127.0.0.1:$port/health/model" > "$out/model-$port.json"
 done
+if [[ $phase == permanent ]]; then
+    python3 "$bundle/scripts/check_content_evidence.py" "$out" "$bundle/src/us_content_ratings.csv" --slots-only
+    sudo docker inspect --format '{{.State.StartedAt}}' "$box" recommendationmodel-api-green-1 > "$out/slot-starts.txt"
+fi
 curl -sS --max-time 5 http://127.0.0.1:8082/health/storage > "$out/storage.json"
 curl -fsS --max-time 5 http://127.0.0.1:9091/report > "$out/monitoring.json"
 if [[ $phase == temporary ]]; then
@@ -40,5 +58,9 @@ trap 'sudo docker exec "$box" rm -rf -- "$scratch"' EXIT
 tar -C "$bundle/src" -cf - audit_content_safety.py content_ratings.py us_content_ratings.csv |
     sudo docker exec -i "$box" tar -xf - -C "$scratch"
 sudo docker exec -e PYTHONPATH=/app/src "$box" python "$scratch/audit_content_safety.py" "$@" > "$out/safety.json"
+if [[ $phase == permanent ]]; then
+    python3 "$bundle/scripts/check_content_evidence.py" "$out" "$bundle/src/us_content_ratings.csv"
+fi
 cat "$out/safety.json"
-echo "Saved to $out"
+[[ ! -e $final ]] && mv -T -- "$out" "$final" || { echo "Capture remains at $out" >&2; exit 1; }
+echo "Saved to $final"
