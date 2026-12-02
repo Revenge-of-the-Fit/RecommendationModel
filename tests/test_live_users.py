@@ -33,6 +33,7 @@ from storage.live import LiveStore, read_live_user
 from storage.metadata import MetadataStore
 from storage.profiles import ProfileStore
 from storage.requests import RequestStore
+from sample_data import with_pg_catalog
 
 
 class MutableClock:
@@ -78,13 +79,14 @@ class LiveUserTests(unittest.TestCase):
         ], columns=["movie_id", "title", "genres", "overview"])
         movies["runtime"] = "90"
         movies["license_cost"] = "1"
-        users = pd.DataFrame([(1, "", ""), (2, "", ""), (3, "", "")], columns=["user_id", "self_description_likes", "self_description_dislikes"])
+        users = pd.DataFrame([(uid, "", "", 30) for uid in (1, 2, 3, 42, 43)],
+                             columns=["user_id", "self_description_likes", "self_description_dislikes", "age"])
         ratings = [(1, "a", 8), (1, "b", 4), (2, "a", 8), (2, "c", 9), (2, "e", 6), (3, "b", 7), (3, "d", 8), (3, "f", 8)]
         events = pd.DataFrame([
             (f"2026-10-09T12:00:{number:02d}Z", user, "rating", movie, rating)
             for number, (user, movie, rating) in enumerate(ratings)
         ], columns=["timestamp", "user_id", "event_type", "movie_id", "rating"])
-        for name, table in (("movies", movies), ("users", users), ("events", events)):
+        for name, table in (("movies", with_pg_catalog(movies)), ("users", users), ("events", events)):
             table.to_csv(self.directory / f"{name}.csv.gz", index=False)
         interactions = pd.DataFrame([(user, movie, rating, 0) for user, movie, rating in ratings], columns=["user_id", "movie_id", "rating", "watch_count"])
         self.model = EaseRecommender(regularization=2)
@@ -94,7 +96,7 @@ class LiveUserTests(unittest.TestCase):
             pass
         self.records = {
             "42": {"user_id": 42, "age": "30", "occupation": "engineer", "gender": "F", "self_description_likes": "Crime dramas", "self_description_dislikes": "Horror"},
-            "1": {"user_id": 1, "self_description_likes": None, "self_description_dislikes": None},
+            "1": {"user_id": 1, "age": 30, "self_description_likes": None, "self_description_dislikes": None},
         }
         self.fetch_calls = []
         self.workers = []

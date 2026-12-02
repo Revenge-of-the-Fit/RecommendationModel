@@ -10,6 +10,19 @@ USER_COLUMNS = ["user_id", "self_description_likes", "self_description_dislikes"
 EVENT_COLUMNS = ["timestamp", "user_id", "event_type", "movie_id", "rating"]
 
 
+def with_pg_catalog(movies):
+    """Add serving-only films without changing the small trained model in tests."""
+    from services.pg_policy import PG_LIST
+
+    films = pd.read_csv(PG_LIST)[["movie_id"]]
+    films["title"] = films["movie_id"]
+    films["genres"] = movies.iloc[-1]["genres"]
+    films["overview"] = ""
+    films["runtime"] = "90"
+    films["license_cost"] = "1"
+    return pd.concat([movies, films], ignore_index=True)
+
+
 def sample_movies() -> pd.DataFrame:
     return pd.DataFrame(
         [(letter, f"Movie {letter}", "Drama", "A film.", "100", "0.5") for letter in "abcdef"],

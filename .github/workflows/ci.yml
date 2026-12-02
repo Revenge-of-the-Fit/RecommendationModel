@@ -29,6 +29,12 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
 
+      - name: Fetch the pinned public movie catalog for the PG policy test
+        run: |
+          mkdir -p data
+          url=$(PYTHONPATH=src python -c 'from download_data import DATA_URL; print(DATA_URL)')
+          curl --fail --location --retry 3 "$url/movies.csv.gz" -o data/movies.csv.gz
+
       # tests/conftest.py installs a guard that fails any test reaching a host outside the runner or
       # creating a real Kafka client, so this job cannot reach Kafka, the course APIs or an LLM provider.
       - name: Run tests with coverage

@@ -16,7 +16,7 @@ class Recommendation(BaseModel):
 
 class RecommendationResult(BaseModel):
     user_id: PositiveInt
-    method: Literal["ease", "llm_cold_start", "popularity"]
+    method: Literal["ease", "llm_cold_start", "popularity", "curated_pg"]
     recommendations: list[Recommendation] = Field(min_length=1, max_length=20)
     fallback_reason: str | None = None
     cached: bool | None = None

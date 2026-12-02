@@ -43,7 +43,7 @@ class FirstRequestTests(unittest.TestCase):
 
     def test_new_users_get_different_rankings_from_different_tastes(self):
         f = self.fixture
-        f.records["43"] = {"user_id": 43, "self_description_likes": "Comedy and jokes", "self_description_dislikes": "Horror"}
+        f.records["43"] = {"user_id": 43, "age": 30, "self_description_likes": "Comedy and jokes", "self_description_dislikes": "Horror"}
         with f.sdk() as create:
             service = self.start_service()
             crime, comedy = service.recommend(42), service.recommend(43)

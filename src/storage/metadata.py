@@ -10,6 +10,9 @@ from storage.source_redaction import redact_headers, redact_source_fields
 from storage.payloads import load_json, pack_json
 
 
+COURSE_METADATA_SOURCE = "cmu-metadata-api"
+
+
 def normalize_entity_id(entity_type: str, value) -> str:
     if entity_type == "movie":
         if not isinstance(value, str) or not value.strip():
@@ -148,6 +151,26 @@ def _prepare_fetch(record: dict, snapshots: list[dict]) -> tuple[dict, list[dict
     return saved, prepared, fingerprint
 
 
+def latest_snapshot(connection, source_id: str, entity_type: str, entity_id, as_of=None) -> dict | None:
+    _identifier(source_id, "source ID")
+    parameters = [source_id, entity_type, normalize_entity_id(entity_type, entity_id)]
+    time_filter = ""
+    if as_of is not None:
+        time_filter = "AND fetched_at <= ?"
+        parameters.append(_timestamp(as_of))
+    row = connection.execute(f"""
+        SELECT record_json FROM metadata_snapshots
+        WHERE source_id=? AND entity_type=? AND entity_id=? {time_filter}
+        ORDER BY fetched_at DESC, snapshot_id DESC LIMIT 1
+    """, parameters).fetchone()
+    if row is None:
+        return None
+    snapshot = load_json(row[0])
+    if not isinstance(snapshot, dict):
+        raise ValueError("Invalid metadata snapshot")
+    return snapshot
+
+
 class MetadataStore:
     def __init__(self, path: Path, busy_timeout: float = 1.0):
         self.connection = open_database(path, busy_timeout)
@@ -202,19 +225,7 @@ class MetadataStore:
         return json.loads(row[0]) if row else None
 
     def latest_snapshot(self, source_id: str, entity_type: str, entity_id, as_of=None) -> dict | None:
-        _identifier(source_id, "source ID")
-        entity_id = normalize_entity_id(entity_type, entity_id)
-        parameters = [source_id, entity_type, entity_id]
-        time_filter = ""
-        if as_of is not None:
-            time_filter = "AND fetched_at <= ?"
-            parameters.append(_timestamp(as_of))
-        row = self.connection.execute(f"""
-            SELECT record_json FROM metadata_snapshots
-            WHERE source_id=? AND entity_type=? AND entity_id=? {time_filter}
-            ORDER BY fetched_at DESC, snapshot_id DESC LIMIT 1
-        """, parameters).fetchone()
-        return json.loads(row[0]) if row else None
+        return latest_snapshot(self.connection, source_id, entity_type, entity_id, as_of)
 
     @staticmethod
     def is_fresh(snapshot: dict | None, max_age_seconds: float, now=None) -> bool:

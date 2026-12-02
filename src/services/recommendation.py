@@ -14,6 +14,7 @@ from preferences import ColdStartError
 from provenance import register_serving
 from recommend import recommend_for_user
 from recommender import EaseRecommender
+from services.pg_policy import CuratedPG
 from services.versions import code_version, dataset_version, file_version
 from storage.live import LiveStore, merge_history, read_live_user
 from storage.profiles import content_version
@@ -33,6 +34,7 @@ class RecommendationService:
         self.model = model
         self.dataset = dataset
         self.cold_start = cold_start
+        self.pg_policy = CuratedPG(dataset)
         self.versions = versions or {}
         self.profile_import_error = None
         self.provenance_error = None
@@ -98,6 +100,7 @@ class RecommendationService:
         return {
             "policy": "ease-with-profile-and-popularity-fallback",
             "top_k": 20,
+            "age_policy": {"under_18_or_unknown": "curated_pg", "list_version": self.pg_policy.version},
             **({"licensing": self.model.licensing_policy} if self.model.licensing_policy else {}),
             **self.settings.model_dump(include={
                 "live_enabled", "live_source_id", "live_topic", "cold_start_wait_seconds",
@@ -118,6 +121,8 @@ class RecommendationService:
         started = time.monotonic()
         budget = self.settings.recommendation_budget_seconds if self.settings is not None else 0.5
         deadline = min(deadline if deadline is not None else started + budget, started + budget)
+        if self.settings is None or not self.pg_policy.allows_normal_ranking(user_id, self.settings.storage_path):
+            return self.pg_policy.recommend(user_id)
         if self.settings is not None and self.settings.live_enabled:
             try:
                 history = read_live_user(self.settings.storage_path, user_id,

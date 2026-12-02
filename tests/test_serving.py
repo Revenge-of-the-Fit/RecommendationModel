@@ -2,6 +2,7 @@ import hashlib
 import json
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -19,11 +20,13 @@ from dataset import MovieDataset
 from models.settings import ServingSettings
 from recommender import EaseRecommender
 from services.recommendation import RecommendationService
+from services.pg_policy import PG_LIST
 from services.versions import code_version
 from services.versions import file_version
 from api.gateway import create_gateway
 from routing import write_json
 from storage.requests import RequestStore
+from sample_data import with_pg_catalog
 
 
 class ServingProvenanceTests(unittest.TestCase):
@@ -53,15 +56,50 @@ class ServingProvenanceTests(unittest.TestCase):
             ("2026-10-08T12:04:00Z", 42, "account_created", "", ""),
             ("2026-10-08T12:05:00Z", 43, "account_created", "", ""),
         ], columns=["timestamp", "user_id", "event_type", "movie_id", "rating"])
-        for filename, table in (("movies", self.movies), ("users", users), ("events", events)):
+        users["age"] = 30
+        for filename, table in (("movies", with_pg_catalog(self.movies)), ("users", users), ("events", events)):
             table.to_csv(self.directory / f"{filename}.csv.gz", index=False)
         self.dataset = MovieDataset(self.directory)
         self.model = EaseRecommender()
         self.model.fit(self.dataset.get_interactions(), self.movies)
         self.model.save(self.settings.model_path)
+        # The HTTP application initializes request storage before loading the service.
+        with RequestStore(self.settings.storage_path):
+            pass
 
     def tearDown(self):
         self.temporary.cleanup()
+
+    def test_http_age_gate_applies_to_normal_and_fast_fallback_requests(self):
+        users_file = self.directory / "users.csv.gz"
+        users = pd.read_csv(users_file, keep_default_na=False)
+        users.loc[users["user_id"] == 1, "age"] = 17
+        users.loc[users["user_id"] == 2, "age"] = 18
+        users.to_csv(users_file, index=False)
+        pool = set(pd.read_csv(PG_LIST)["movie_id"])
+        requests = []
+        with TestClient(create_app(self.settings)) as client:
+            for uid in (1, 999):
+                bodies = []
+                for headers in ({}, {"x-fast-fallback": "1"}):
+                    start = time.monotonic()
+                    response = client.get(f"/recommend/{uid}", headers=headers)
+                    self.assertLess(time.monotonic() - start, self.settings.recommendation_budget_seconds)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertTrue(response.headers["content-type"].startswith("text/plain"))
+                    ids = response.text.split(",")
+                    self.assertEqual(len(ids), 20)
+                    self.assertEqual(len(set(ids)), 20)
+                    self.assertTrue(set(ids) <= pool)
+                    bodies.append(response.text)
+                    requests.append(response.headers["x-request-id"])
+                self.assertEqual(*bodies)
+            self.assertNotEqual(client.get("/recommend/1").text, client.get("/recommend/999").text)
+            expected = self.model.recommend(2, 20)["movie_id"].tolist()
+            self.assertEqual(client.get("/recommend/2").text.split(","), expected)
+        with RequestStore(self.settings.storage_path) as store:
+            for request_id in requests:
+                self.assertEqual(store.get_request(request_id)["serving_method"], "curated_pg")
 
     def test_router_serves_two_real_models_with_persisted_request_identity(self):
         green_path = self.directory / "green.npz"
@@ -115,7 +153,7 @@ class ServingProvenanceTests(unittest.TestCase):
         self.assertEqual(missing_cache.method, "popularity")
         self.assertEqual(missing_cache.fallback_reason, "cold_start_profile_unavailable")
         self.assertEqual(no_description.fallback_reason, "no_description_or_positive_history")
-        self.assertEqual(unknown_user.fallback_reason, "user_not_in_dataset")
+        self.assertEqual(unknown_user.method, "curated_pg")
 
     def test_cost_policy_uses_same_artifact_and_publishes_frozen_ranking(self):
         control = RecommendationService.load(self.settings)

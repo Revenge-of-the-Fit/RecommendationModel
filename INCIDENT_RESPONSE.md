@@ -95,6 +95,13 @@ An incident cannot be marked resolved if any of these checks fail:
 
 
 
+### Temporary containment for inappropriate movie ratings (issue 67)
+
+- Both API slots apply the age check before EASE, cold start, popularity, or a gateway retry. The latest locally stored course user record takes precedence over the course user CSV. An age under 18, an unknown or invalid age, or an unreadable age store gets 20 distinct movies from the [50-film US PG list](src/services/curated_pg.csv). Each entry links to the studio rating for that release. Review the IDs and sources before promotion.
+- The sample is seeded by user ID so both slots give the same list on a retry. A previously watched movie can appear again. A confirmed adult keeps the existing ranking. Request provenance records the protected method as `curated_pg`, and `/health/model` includes the list version under `ranking.age_policy`.
+- Check free space against the configured reserve before staging. The patch reads one indexed metadata snapshot per request and needs no schema migration, model retraining, or change to the history prune. Gateway failover can use either slot even at a 100/0 split. Stage and verify the new slot, then isolate any unpatched backend from public traffic during cutover. Keep the gateway on verified backends during rollback too.
+- Verify the list version on each eligible slot. Using privately verified test accounts, check that a minor and an unknown-age user each receive 20 distinct allowlisted IDs through the gateway, and that a known adult still receives the expected ranking. Record the production cutover time, request IDs and results in the incident canvas. The permanent catalog filter is tracked separately in [issue 68](https://github.com/Revenge-of-the-Fit/RecommendationModel/issues/68).
+
 ## After the incident
 
 - The Incident Lead copies the timeline (alert time, acknowledgement, actions, recovery time) into the incident's Slack canvas (one canvas per incident, titled `Incident <date>`). Incident artifacts (timelines, postmortems, logs) stay out of the repo: it is public and they can contain user IDs or security details.

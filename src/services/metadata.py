@@ -111,7 +111,8 @@ class MetadataCollector:
         pending = []
         for entity_id in entity_ids:
             snapshot = self.store.latest_snapshot(self.source_id, entity_type, entity_id, as_of=now)
-            if not force and self.store.is_fresh(snapshot, self.max_age_seconds, now):
+            if (not force and snapshot and not snapshot.get("rejected_user_metadata")
+                    and self.store.is_fresh(snapshot, self.max_age_seconds, now)):
                 result.snapshots[entity_id] = snapshot
                 result.cached += 1
             else:
@@ -127,6 +128,7 @@ class MetadataCollector:
             http_status = None
             error_type = None
             records = {}
+            rejected_users = []
             try:
                 batch = self.fetcher(entity_type, list(requested))
                 if not isinstance(batch, MetadataBatch):
@@ -152,6 +154,8 @@ class MetadataCollector:
                             except ValueError:
                                 del records[entity_id]
                                 error_type = "ValueError"
+                                if entity_type == "user":
+                                    rejected_users.append(entity_id)
             except Exception as error:
                 error_type = type(error).__name__
                 records = {}
@@ -160,6 +164,8 @@ class MetadataCollector:
             if not records and error_type is None:
                 error_type = "MissingMetadata"
             status = "failed" if not records else ("partial" if missing else "success")
+            if rejected_users:
+                status = "partial"
             fetch_id = str(uuid4())
             fetch = {
                 "fetch_id": fetch_id, "source_id": self.source_id, "entity_type": entity_type,
@@ -173,9 +179,19 @@ class MetadataCollector:
                 "entity_type": entity_type, "entity_id": entity_id,
                 "fetched_at": finished_at.isoformat(), "record": record,
             } for entity_id, record in records.items()]
+            # Supersede a previous adult age even when this user's new payload
+            # fails validation. Only the fetch audit retains the invalid fields.
+            for entity_id in rejected_users:
+                snapshots.append({
+                    "snapshot_id": str(uuid4()), "source_id": self.source_id,
+                    "entity_type": "user", "entity_id": entity_id, "fetched_at": finished_at.isoformat(),
+                    "record": {}, "rejected_user_metadata": True,
+                })
             self.store.save_fetch(fetch, snapshots)
             result.fetch_ids.append(fetch_id)
             for snapshot in snapshots:
+                if snapshot.get("rejected_user_metadata"):
+                    continue
                 saved = self.store.get_snapshot(snapshot["snapshot_id"])
                 result.snapshots[snapshot["entity_id"]] = saved
                 result.fetched += 1
