@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 
 from recommender import EaseRecommender
+from recommend import seen_by_model
 
 
 class InteractionSplitter:
@@ -68,7 +69,7 @@ class InteractionSplitter:
 
 
 class RankingEvaluator:
-    def __init__(self, top_k: int = 10, relevance_rating: int = 7):
+    def __init__(self, top_k: int = 10, relevance_rating: int = 7, *, content_policy=None):
         if top_k <= 0:
             raise ValueError("The number of recommendations must be positive")
 
@@ -77,6 +78,7 @@ class RankingEvaluator:
 
         self.top_k = top_k
         self.relevance_rating = relevance_rating
+        self.content_policy = content_policy
 
     def evaluate(
         self,
@@ -104,6 +106,9 @@ class RankingEvaluator:
                 int(user_id), self.top_k, popularity_only=popularity_only
             )
             movie_ids = recommendations["movie_id"].tolist()
+            if self.content_policy is not None:
+                band = self.content_policy.bands.get(user_id, "unknown")
+                movie_ids, _ = self.content_policy.select(movie_ids, band, self.top_k, seen_by_model(model, user_id))
             hits = np.array([movie_id in targets for movie_id in movie_ids], dtype=float)
             hit_count = int(hits.sum())
             discounts = 1.0 / np.log2(np.arange(2, len(hits) + 2))

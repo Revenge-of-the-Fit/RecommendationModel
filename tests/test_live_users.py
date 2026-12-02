@@ -77,6 +77,7 @@ class LiveUserTests(unittest.TestCase):
             ("f", "Movie F", "Documentary", "A nature documentary."),
         ], columns=["movie_id", "title", "genres", "overview"])
         movies["runtime"] = "90"
+        movies["content_rating"] = "PG"
         movies["license_cost"] = "1"
         users = pd.DataFrame([(1, "", ""), (2, "", ""), (3, "", "")], columns=["user_id", "self_description_likes", "self_description_dislikes"])
         ratings = [(1, "a", 8), (1, "b", 4), (2, "a", 8), (2, "c", 9), (2, "e", 6), (3, "b", 7), (3, "d", 8), (3, "f", 8)]

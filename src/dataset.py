@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+from content_ratings import enriched_rating
 
 
 DATA_DIRECTORY = Path(__file__).resolve().parents[1] / "data"
@@ -48,6 +49,8 @@ class MovieDataset:
         )
 
         self._validate()
+        self.movies["content_rating"] = [enriched_rating(row["movie_id"], row)
+                                        for row in self.movies.to_dict("records")]
 
     @staticmethod
     def _convert(filename: str, column: str, convert):

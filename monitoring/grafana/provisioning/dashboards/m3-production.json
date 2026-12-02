@@ -1406,6 +1406,16 @@
         "graphMode": "area",
         "textMode": "auto"
       }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Age safety: share of ranked movies removed",
+      "description": "Removed items divided by originally ranked items in sampled successful requests. Defaults added after filtering are excluded from the denominator.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 38, "w": 12, "h": 6},
+      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "prometheus"}, "expr": "mlip_content_filtered_share", "legendFormat": "Removed share"}],
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1}, "overrides": []}
     }
   ],
   "templating": {

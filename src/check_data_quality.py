@@ -8,6 +8,7 @@ import os
 import sqlite3
 import tempfile
 import time
+from collections import Counter
 from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -15,6 +16,7 @@ from pathlib import Path
 import pandas as pd
 
 from data_quality import SOURCES, compare, profile
+from content_ratings import cached_ratings, filter_summary
 from events.parser import parse_event
 from services.metadata import MetadataRateLimiter
 from services.metadata_http import MetadataHttpFetcher
@@ -84,10 +86,13 @@ def collect_snapshot(storage_path, catalog_directory, *, start, end, reference=N
                 batch = fetch(kind, selected)
                 records = [batch.records.get(entity_id, {"_error": batch.error_type or "missing_metadata"})
                            for entity_id in selected]
+                if kind == "movie":
+                    records = [dict(row, movie_id=entity_id) for entity_id, row in zip(selected, records)]
             else:
                 records = []
             sources[kind + "_api"] = profile(kind + "_api", records)
     return {"format_version": 1, "sources": sources, "metadata_ids": ids, "coverage": coverage,
+            "content_filter": filter_summary(decoded),
             "window": {"start_inclusive": start.isoformat(), "end_exclusive": end.isoformat(),
                        "selection": "Bounded Kafka ingestion-time and request start-time tails"},
             "metadata_observed_at": datetime.now(timezone.utc).isoformat()}
@@ -99,7 +104,18 @@ def check_recent_quality(storage_path, catalog_directory, reference_path, *, sta
     if reference.get("format_version") != 1 or set(reference.get("sources", {})) != set(SOURCES):
         raise ValueError("Unsupported data-quality reference")
     current = collect_snapshot(storage_path, catalog_directory, start=start, end=end, reference=reference, **options)
-    return {**compare(reference, current), "reference_sha256": hashlib.sha256(raw).hexdigest(),
+    features = reference["sources"]["movie_api"]["features"]
+    rating_reference = "observed production reference"
+    if "content_rating" not in features:
+        # Old M3 references predate certification collection. Compare the same movie IDs
+        # against the versioned release catalog, preserving every original M3 feature.
+        ratings = cached_ratings()
+        features["content_rating"] = dict(Counter(ratings.get(i, {}).get("content_rating", "Unknown")
+                                                  for i in reference["metadata_ids"]["movie"]))
+        rating_reference = "release certification snapshot on reference movie IDs"
+    return {**compare(reference, current), "content_filter": current["content_filter"],
+            "content_rating_reference": rating_reference,
+            "reference_sha256": hashlib.sha256(raw).hexdigest(),
             "reference_window": reference["window"]}
 
 

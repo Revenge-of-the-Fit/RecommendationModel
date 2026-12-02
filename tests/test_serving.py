@@ -42,9 +42,11 @@ class ServingProvenanceTests(unittest.TestCase):
             ("c", "Movie C", "Drama", "A detective investigates a crime.", "90", "1"),
             ("d", "Movie D", "Comedy", "A clever comedy.", "90", "1"),
         ], columns=["movie_id", "title", "genres", "overview", "runtime", "license_cost"])
+        self.movies["content_rating"] = "PG"
         users = pd.DataFrame([
             (1, "", ""), (2, "", ""), (42, "Drama", "Horror"), (43, "", ""),
         ], columns=["user_id", "self_description_likes", "self_description_dislikes"])
+        users["age"] = 30
         events = pd.DataFrame([
             ("2026-10-08T12:00:00Z", 1, "rating", "a", "8"),
             ("2026-10-08T12:01:00Z", 1, "rating", "b", "7"),
@@ -94,6 +96,9 @@ class ServingProvenanceTests(unittest.TestCase):
                 self.assertEqual(store.get_request(request_id)["versions"]["model"], version)
 
     def test_loaded_service_fingerprints_model_and_preserves_warm_ranking(self):
+        from storage.metadata import MetadataStore
+        with MetadataStore(self.settings.storage_path):
+            pass
         service = RecommendationService.load(self.settings)
         expected_version = "sha256:" + hashlib.sha256(self.settings.model_path.read_bytes()).hexdigest()
         self.assertEqual(service.versions["model"], expected_version)

@@ -19,6 +19,7 @@ class RecommendationResult(BaseModel):
     method: Literal["ease", "llm_cold_start", "popularity"]
     recommendations: list[Recommendation] = Field(min_length=1, max_length=20)
     fallback_reason: str | None = None
+    content_filter: dict | None = None
     cached: bool | None = None
     preparation_attempted: bool | None = None
     preparation_wait_ms: float | None = None

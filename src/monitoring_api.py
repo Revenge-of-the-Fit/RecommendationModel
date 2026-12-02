@@ -30,6 +30,7 @@ def metric_lines(report, *, max_age, clock=None):
         "collector_age_seconds": age,
         "collection_errors": len(errors) if report else None,
         "gateway_ready": (report or {}).get("gateway_ready"),
+        "content_filtered_share": drift.get("content_filter", {}).get("removed_share"),
         "availability_ratio": (report or {}).get("availability", {}).get("ratio"),
         "availability_conservative_ratio": (report or {}).get("availability", {}).get("conservative_ratio"),
         "course_requests": (report or {}).get("availability", {}).get("requests"),

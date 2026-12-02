@@ -14,7 +14,7 @@ def sample_movies() -> pd.DataFrame:
     return pd.DataFrame(
         [(letter, f"Movie {letter}", "Drama", "A film.", "100", "0.5") for letter in "abcdef"],
         columns=MOVIE_COLUMNS,
-    )
+    ).assign(content_rating="PG")
 
 
 def sample_users() -> pd.DataFrame:

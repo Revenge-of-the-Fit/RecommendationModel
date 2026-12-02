@@ -97,6 +97,8 @@ An incident cannot be marked resolved if any of these checks fail:
 
 ## After the incident
 
+For an age-suitability incident, record the notification, acknowledgement, first protected response and both slot versions in UTC. An HTTP 200 only establishes availability. Check the returned movie certifications for a child, a teenager and an unknown-age account, including the deadline fallback. Capture a private aggregate sample before replacing the temporary protection and repeat it after normal traffic reaches the permanent filter. If verification fails, keep traffic on a slot with verified age protection. [Content filter rollout and evidence](M4_CONTENT_SAFETY.md)
+
 - The Incident Lead copies the timeline (alert time, acknowledgement, actions, recovery time) into the incident's Slack canvas (one canvas per incident, titled `Incident <date>`). Incident artifacts (timelines, postmortems, logs) stay out of the repo: it is public and they can contain user IDs or security details.
 - Within 48 hours the team writes a short postmortem in the same canvas: cause, impact window, what detection missed, and the follow-up actions. Every action has an owner and a due date and is reviewed at the next team meeting.
 - Record time to acknowledge and time to recover in the timeline, and compare them with the targets above.
