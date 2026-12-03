@@ -33,6 +33,20 @@ The evaluation command uses the checked-in snapshot. To evaluate a refresh, firs
 
 We trained EASE once using the fixed production parameters and compared the two policies on the same held-out ratings. NDCG@10 changed from **0.202115 to 0.201436** across 955 users (−0.000679). Among 942 adults it stayed at 0.201781. Among seven children it rose from 0.115380 to 0.155595, and among six teens it fell from 0.355689 to 0.200728. Thirteen minors is too few to generalize either subgroup effect. Fifty cold-start users lacked evaluable held-out interactions. Separate service tests exercise the cold-start and deadline paths. [Results and input hashes](verification/m4-content-filter-offline.json) · [Regression tests](tests/test_content_ratings.py)
 
+## Production results
+
+Before containment, 258 of 500 movie recommendations returned to known minors (51.6%) exceeded the user's age limit. After the permanent filter went live, all 440 movies returned to known minors had an eligible certification. We audited each film appearance in a returned list, so a film recommended twice counts twice. Each sample contains 2,000 persisted requests, all with HTTP 200. [Audit implementation](src/audit_content_safety.py)
+
+| Production sample (UTC) | Requests from known minors | Movies returned to minors | Known over limit | Certification unknown | p95 API latency, all requests |
+|---|---:|---:|---:|---:|---:|
+| Dec 1, before containment | 25 | 500 | 258 | 64 | 35.3 ms |
+| Dec 2, temporary PG list | 34 | 680 | 0 | 274 | 55.2 ms |
+| Dec 3, permanent filter | 22 | 440 | 0 | 0 | 50.9 ms |
+
+The temporary list removed all **known** over-limit appearances in its sample, though our rating catalog could only verify 406 of the 680 appearances. With the permanent filter, we replaced 147 ranked movies for children under 13, 154 for teens and 26 for users whose age was unknown. All 40 movies returned to the two unknown-age requests were G or PG. Every sampled list still contained 20 movies. Both slots also passed explicit fast-fallback probes for all three restricted age groups, each returning 20 distinct eligible movies.
+
+The permanent sample covers about three minutes of recorded responses. It measures recommendations served. Establishing what users watched would require separate viewing data. Traffic and user mix varied across samples, so the p95 difference cannot isolate the cost of the filter.
+
 ## Production evidence and rollout
 
 Build a release from the committed incident branch with `python scripts/package_content_filter.py inc68-release.tar.gz`. Copy the archive to the VM, then run the following in Bash. The operator can capture temporary evidence after a local Git checkout change and until the permanent code replaces the running slots.
