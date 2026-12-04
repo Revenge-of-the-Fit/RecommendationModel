@@ -9,13 +9,12 @@ import preferences
 from services.metadata import MetadataCollector, MetadataRateLimiter
 from services.metadata_http import MetadataHttpFetcher
 from storage.live import LiveStore, merge_history, read_live_user
-from storage.metadata import MetadataStore
+from storage.metadata import COURSE_METADATA_SOURCE, MetadataStore
 from storage.profiles import content_version
 from services.worker_lock import preparation_lock
 
 
 LOGGER = logging.getLogger(__name__)
-METADATA_SOURCE_ID = "cmu-metadata-api"
 TRANSIENT_ERRORS = {
     "TransportError", "RequestTimeout", "TimeoutError", "ConnectionError",
     "ConnectTimeout", "ReadTimeout", "WriteTimeout", "PoolTimeout",
@@ -155,7 +154,7 @@ class LiveProfileWorker:
                 self.settings.storage_path, self.settings.storage_busy_timeout,
             ) as metadata:
                 collector = MetadataCollector(
-                    metadata, METADATA_SOURCE_ID, fetch,
+                    metadata, COURSE_METADATA_SOURCE, fetch,
                     max_age_seconds=self.settings.profile_refresh_seconds,
                     batch_size=200, limiter=self.limiter, clock=self._now,
                 )

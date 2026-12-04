@@ -7,12 +7,13 @@ import time
 from pathlib import Path
 
 from cold_start import ColdStartRecommender
+from content_ratings import ContentPolicy, SNAPSHOT
 from dataset import MovieDataset
 from models.serving import RecommendationResult
 from models.settings import ServingSettings
 from preferences import ColdStartError
 from provenance import register_serving
-from recommend import recommend_for_user
+from recommend import rank_for_user, seen_by_model
 from recommender import EaseRecommender
 from services.versions import code_version, dataset_version, file_version
 from storage.live import LiveStore, merge_history, read_live_user
@@ -32,6 +33,8 @@ class RecommendationService:
     ):
         self.model = model
         self.dataset = dataset
+        self.content_policy = ContentPolicy(dataset.movies, dataset.users)
+        self.ratings_version = file_version(SNAPSHOT)
         self.cold_start = cold_start
         self.versions = versions or {}
         self.profile_import_error = None
@@ -98,6 +101,8 @@ class RecommendationService:
         return {
             "policy": "ease-with-profile-and-popularity-fallback",
             "top_k": 20,
+            "content_policy": {"id": "us-age-v1", "ratings_version": self.ratings_version,
+                               "under_13_or_unknown": ["G", "PG"], "teen_additional": ["PG-13"]},
             **({"licensing": self.model.licensing_policy} if self.model.licensing_policy else {}),
             **self.settings.model_dump(include={
                 "live_enabled", "live_source_id", "live_topic", "cold_start_wait_seconds",
@@ -118,6 +123,20 @@ class RecommendationService:
         started = time.monotonic()
         budget = self.settings.recommendation_budget_seconds if self.settings is not None else 0.5
         deadline = min(deadline if deadline is not None else started + budget, started + budget)
+        seen = seen_by_model(self.model, user_id)
+        fallback = {"user_id": user_id, "method": "popularity", "fallback_reason": "deadline",
+                    "recommendations": []}
+        if deadline - time.monotonic() <= 0.07:
+            result = fallback
+        else:
+            result = self._rank(user_id, started, deadline, seen)
+            if time.monotonic() >= deadline:
+                result = fallback
+        # Resolve age after preparation: a first request may just have fetched a newer age.
+        band = self.content_policy.serving_band(user_id, self.settings.storage_path) if self.settings else "unknown"
+        return RecommendationResult.model_validate(self.content_policy.finish(result, band, 20, seen))
+
+    def _rank(self, user_id, started, deadline, seen):
         if self.settings is not None and self.settings.live_enabled:
             try:
                 history = read_live_user(self.settings.storage_path, user_id,
@@ -125,11 +144,12 @@ class RecommendationService:
             except (sqlite3.Error, OSError, ValueError) as error:
                 LOGGER.error("Live state unavailable (%s)", type(error).__name__)
             else:
+                seen.update(history["seen"])
                 supported, _ = merge_history(self.model, user_id, history)
                 prepared = history["prepared"]
                 if (not supported and prepared is None and self.live_worker is not None):
-                    fallback = self._recommend_live(user_id, history)
-                    if fallback.method == "llm_cold_start":
+                    fallback = self._recommend_live(user_id, history, seen)
+                    if fallback["method"] == "llm_cold_start":
                         return fallback
                     wait = max(0, min(
                         started + self.settings.cold_start_wait_seconds,
@@ -144,14 +164,14 @@ class RecommendationService:
                                                      self.settings.live_source_id, self.settings.live_topic)
                         except (sqlite3.Error, OSError, ValueError):
                             pass
-                    result = self._recommend_live(user_id, history) if completed else fallback
-                    return result.model_copy(update={
+                    result = self._recommend_live(user_id, history, seen) if completed else fallback
+                    return {**result,
                         "preparation_attempted": wait > 0,
                         "preparation_wait_ms": waited_ms,
-                    })
-                return self._recommend_live(user_id, history)
+                    }
+                return self._recommend_live(user_id, history, seen)
         try:
-            result = recommend_for_user(
+            result = rank_for_user(
                 self.model,
                 user_id,
                 top_k=20,
@@ -167,9 +187,9 @@ class RecommendationService:
                 "fallback_reason": "cold_start_profile_unavailable",
                 "recommendations": self.model.recommend(user_id, 20).to_dict(orient="records"),
             }
-        return RecommendationResult.model_validate(result)
+        return result
 
-    def _recommend_live(self, user_id, history):
+    def _recommend_live(self, user_id, history, excluded):
         supported, seen = merge_history(self.model, user_id, history)
         prepared = history["prepared"]
         saved = prepared.get("profile") if prepared else None
@@ -180,6 +200,7 @@ class RecommendationService:
                         if genres & excluded_genres)
             seen.update(self.cold_start.movie_ids[index] for index in
                         self.cold_start._match_titles(profile["liked_titles"] + profile["disliked_titles"]))
+        excluded.update(seen)
         if supported:
             result = {"user_id": user_id, "method": "ease", "recommendations":
                       self.model.recommend_from_profile(supported, seen, 20).to_dict(orient="records")}
@@ -208,7 +229,7 @@ class RecommendationService:
                 result = self._live_fallback(user_id, seen, "live_profile_pending")
         else:
             result = self._live_fallback(user_id, seen, "no_description_or_positive_history")
-        return RecommendationResult.model_validate(result)
+        return result
 
     def _live_fallback(self, user_id, seen, reason):
         return {"user_id": user_id, "method": "popularity", "fallback_reason": reason,

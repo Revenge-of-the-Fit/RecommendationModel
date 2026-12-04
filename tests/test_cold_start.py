@@ -33,6 +33,7 @@ class ColdStartTests(unittest.TestCase):
             ],
             columns=["movie_id", "title", "genres", "overview"],
         )
+        self.movies["content_rating"] = "PG"
         self.recommender = ColdStartRecommender(
             self.movies, self.cache_directory, self.cache_directory / "unused.env",
             storage_path=self.cache_directory / "records.sqlite3",
@@ -211,15 +212,17 @@ class ColdStartTests(unittest.TestCase):
         self.assertIn("HTTP 401", str(error.exception))
         self.assertNotIn("test-secret", str(error.exception))
 
-    def test_warm_users_do_not_load_cold_start_data(self):
+    def test_warm_users_apply_catalog_policy_without_loading_cold_start_model(self):
         model = Mock()
+        model.user_index = {}
         model.has_positive_history.return_value = True
         model.recommend.return_value = pd.DataFrame(
             [{"movie_id": "c", "title": "Movie C", "score": 0.5}]
         )
-        with patch("recommend.MovieDataset") as dataset:
-            result = recommend_for_user(model, 1)
-            dataset.assert_not_called()
+        dataset = SimpleNamespace(users=pd.DataFrame({"user_id": [1], "age": [30]}), movies=self.movies)
+        with patch("recommend.ColdStartRecommender") as cold:
+            result = recommend_for_user(model, 1, dataset=dataset)
+            cold.assert_not_called()
         self.assertEqual(result["method"], "ease")
 
     def test_descriptions_route_to_cold_start(self):
@@ -242,6 +245,7 @@ class ColdStartTests(unittest.TestCase):
 
     def test_missing_description_uses_popularity(self):
         model = Mock()
+        model.user_index = {}
         model.has_positive_history.return_value = False
         model.recommend.return_value = pd.DataFrame(
             [{"movie_id": "c", "title": "Movie C", "score": 0.5}]

@@ -2,6 +2,7 @@
 
 import math
 from collections import Counter, defaultdict
+from content_ratings import RATINGS, enriched_rating
 
 
 SOURCES = ("kafka", "user_api", "movie_api", "recommendation_api")
@@ -50,6 +51,8 @@ def validate_metadata(entity_type, record):
             raise ValueError("invalid_age")
     elif entity_type == "movie":
         text = ("title", "overview")
+        if "content_rating" in record and record["content_rating"] not in (*RATINGS, "Unknown"):
+            raise ValueError("invalid_content_rating")
         number(record.get("runtime"), "runtime")
         for field in ("cost", "license_cost"):
             number(record.get(field), field)
@@ -89,7 +92,9 @@ def profile(source, rows):
                     values = {"age": bucket(number(row.get("age"), "age"), [18, 30, 45, 60]),
                               "description_present": str(bool(row.get("self_description_likes") or row.get("self_description_dislikes")))}
                 else:
-                    values = {"runtime": bucket(number(row.get("runtime"), "runtime"), [1, 60, 120, 180]),
+                    movie_id = row.get("movie_id", row.get("id", ""))
+                    values = {"content_rating": enriched_rating(movie_id, row),
+                              "runtime": bucket(number(row.get("runtime"), "runtime"), [1, 60, 120, 180]),
                               "cost": bucket(number(row.get("cost", row.get("license_cost")), "cost"), [0.01, 0.1, 1, 10]),
                               "genres": "|".join(sorted(set(genres(row.get("genres"))))) or "missing"}
             elif source == "recommendation_api":

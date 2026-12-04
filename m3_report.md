@@ -65,3 +65,5 @@ On November 20 at about 01:17 UTC, we set a four-minute restart timer and stoppe
 ## Team contract update
 
 no update to team contract
+
+**Post-M3 incident follow-up.** Our M3 readiness alert could detect an unavailable gateway. It could still report a healthy service while a child received an unsuitable movie. The subsequent age-filter change adds a dashboard measure for the share of ranked items removed and checks the actual movies returned by the normal and fallback paths. [Policy, evaluation and verification](M4_CONTENT_SAFETY.md)

@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 from dataset import DATA_DIRECTORY, MovieDataset
+from content_ratings import ContentPolicy
 from evaluation import InteractionSplitter, RankingEvaluator
 from recommender import DEFAULT_MIN_RATING, DEFAULT_REGULARIZATION, MODEL_PATH, EaseRecommender
 
@@ -79,6 +80,17 @@ def evaluate_fixed_parameters(
     model = EaseRecommender(regularization, min_rating)
     model.fit(pd.concat([training, validation], ignore_index=True), movies)
     metrics = evaluator.evaluate(model, test)
+    baseline = RankingEvaluator(evaluator.top_k, evaluator.relevance_rating)
+    unfiltered = baseline.evaluate(model, test)
+    protected = {}
+    if evaluator.content_policy:
+        bands = test.user_id.map(lambda uid: evaluator.content_policy.bands.get(uid, "unknown"))
+        for band, rows in test.groupby(bands):
+            if rows.rating.ge(evaluator.relevance_rating).fillna(False).any():
+                before = baseline.evaluate(model, rows)
+                after = evaluator.evaluate(model, rows)
+                protected[band] = {"users": after["evaluated_users"], "before": before["ndcg_at_k"],
+                                   "after": after["ndcg_at_k"]}
     print_metrics("Test EASE (fixed parameters)", metrics, evaluator.top_k)
     return {
         "evaluation_mode": "fixed_parameters",
@@ -87,6 +99,9 @@ def evaluate_fixed_parameters(
         "test_evaluated": True,
         "test_training_data": "training and validation interactions",
         "test_model": metrics,
+        "unfiltered_test_model": unfiltered,
+        "ndcg_delta": metrics["ndcg_at_k"] - unfiltered["ndcg_at_k"],
+        "ndcg_by_age_band": protected,
     }
 
 
@@ -137,8 +152,9 @@ def main() -> None:
         splitter = InteractionSplitter(
             arguments.validation_fraction, arguments.test_fraction, arguments.seed
         )
-        evaluator = RankingEvaluator(arguments.top_k, arguments.relevance_rating)
         dataset = MovieDataset(arguments.data_dir)
+        evaluator = RankingEvaluator(arguments.top_k, arguments.relevance_rating,
+                                    content_policy=ContentPolicy(dataset.movies, dataset.users))
         training, validation, test = splitter.split(dataset.get_interactions())
         print(
             f"Interactions: train={len(training):,}, "

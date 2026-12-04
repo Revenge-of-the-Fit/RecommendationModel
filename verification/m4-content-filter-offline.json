@@ -1,0 +1,67 @@
+{
+  "split_method": "seeded random holdout within each user, grouped by user/movie",
+  "seed": 42,
+  "validation_fraction": 0.2,
+  "test_fraction": 0.2,
+  "interaction_counts": {
+    "training": 16579,
+    "validation": 5374,
+    "test": 5374
+  },
+  "cold_start_users_not_evaluated": 50,
+  "top_k": 10,
+  "relevance_rating": 7,
+  "data_sha256": {
+    "events.csv.gz": "5c61b29f1eab57ae0ff122062390e312f6813c4751eaab466997cdb55b712efb",
+    "users.csv.gz": "7a7b2afbb598753af89cad7d865089d03dcaf0c834b2d42275f5918b97343809",
+    "movies.csv.gz": "1e0dd97dccaff8cfe65d888cbdaec33e4a2673880818fbc3dcf859dc7806b147"
+  },
+  "evaluation_mode": "fixed_parameters",
+  "model_parameters": {
+    "regularization": 100.0,
+    "min_rating": 6
+  },
+  "selection_rule": "Parameters fixed before evaluation; no tuning or model comparison",
+  "test_evaluated": true,
+  "test_training_data": "training and validation interactions",
+  "test_model": {
+    "evaluated_users": 955,
+    "users_without_relevant_ratings": 45,
+    "relevant_interactions": 3367,
+    "precision_at_k": 0.09047120418848169,
+    "recall_at_k": 0.26204188481675394,
+    "ndcg_at_k": 0.20143575000027225,
+    "hit_rate_at_k": 0.5685863874345549,
+    "catalog_coverage": 0.14168937329700274,
+    "supported_target_fraction": 0.9631719631719632
+  },
+  "unfiltered_test_model": {
+    "evaluated_users": 955,
+    "users_without_relevant_ratings": 45,
+    "relevant_interactions": 3367,
+    "precision_at_k": 0.0912041884816754,
+    "recall_at_k": 0.2632809773123909,
+    "ndcg_at_k": 0.2021145570339252,
+    "hit_rate_at_k": 0.5717277486910994,
+    "catalog_coverage": 0.14168937329700274,
+    "supported_target_fraction": 0.9631719631719632
+  },
+  "ndcg_delta": -0.000678807033652945,
+  "ndcg_by_age_band": {
+    "13_to_17": {
+      "users": 6,
+      "before": 0.3556893477216021,
+      "after": 0.2007284890147866
+    },
+    "adult": {
+      "users": 942,
+      "before": 0.20178090086389905,
+      "after": 0.20178090086389905
+    },
+    "under_13": {
+      "users": 7,
+      "before": 0.1153796096108578,
+      "after": 0.15559452891119502
+    }
+  }
+}

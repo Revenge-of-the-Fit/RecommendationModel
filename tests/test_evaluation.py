@@ -194,7 +194,7 @@ class EvaluationTests(unittest.TestCase):
             {"movie_id": [f"movie-{number}" for number in range(10)], "title": "Movie"}
         )
         dataset = SimpleNamespace(
-            movies=movies,
+            movies=movies.assign(content_rating="PG"), users=pd.DataFrame(),
             get_interactions=lambda: self.interactions,
             get_cold_start_users=lambda: [],
         )
@@ -237,7 +237,7 @@ class EvaluationTests(unittest.TestCase):
             {"movie_id": [f"movie-{number}" for number in range(10)], "title": "Movie"}
         )
         dataset = dataset if dataset is not None else SimpleNamespace(
-            movies=movies,
+            movies=movies.assign(content_rating="PG"), users=pd.DataFrame(),
             get_interactions=lambda: self.interactions,
             get_cold_start_users=lambda: [1001, 1002],
         )

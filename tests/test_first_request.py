@@ -110,7 +110,7 @@ class FirstRequestTests(unittest.TestCase):
                 self.assertEqual(result.method, "popularity")
                 with patch.object(service.live_worker, "prepare", wraps=service.live_worker.prepare) as prepare:
                     service.recommend(43, deadline=time.monotonic() - 1)
-                    self.assertEqual(prepare.call_args.args[1], 0)
+                    prepare.assert_not_called()
             finally:
                 release.set()
 
