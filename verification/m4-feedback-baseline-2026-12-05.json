@@ -1,0 +1,137 @@
+{
+  "captured_at_utc": "2026-12-05T09:09:52.315293+00:00",
+  "window": {
+    "start_inclusive_utc": "2026-12-05T07:54:00+00:00",
+    "end_exclusive_utc": "2026-12-05T08:04:00+00:00",
+    "watch_observation_end_utc": "2026-12-05T09:04:00+00:00"
+  },
+  "serving_version": "sha256:46c014df95f797934b22d051eeb49e88776f3ba5a8cfadc15e81dfe6f1fc6a86",
+  "model_version": "sha256:6f87dded4169f4018ad9a3b38bfca1107dad621f32d93977b232a212ca851583",
+  "cohort": {
+    "source_model": "sha256:6f87dded4169f4018ad9a3b38bfca1107dad621f32d93977b232a212ca851583",
+    "rule": "top 10% of positive-popularity model titles, rounded up; ties by movie ID",
+    "eligible_title_count": 527,
+    "movie_ids": [
+      "dr.+strangelove+or+how+i+learned+to+stop+worrying+and+love+the+bomb+1964",
+      "monty+python+and+the+holy+grail+1975",
+      "the+princess+bride+1987",
+      "raiders+of+the+lost+ark+1981",
+      "trainspotting+1996",
+      "one+flew+over+the+cuckoos+nest+1975",
+      "the+empire+strikes+back+1980",
+      "blade+runner+1982",
+      "leon+the+professional+1994",
+      "the+sixth+sense+1999",
+      "fargo+1996",
+      "toy+story+1995",
+      "the+fugitive+1993",
+      "the+matrix+1999",
+      "terminator+2+judgment+day+1991",
+      "return+of+the+jedi+1983",
+      "fight+club+1999",
+      "se7en+1995",
+      "taxi+driver+1976",
+      "the+lion+king+1994",
+      "the+godfather+part+ii+1974",
+      "twelve+monkeys+1995",
+      "the+godfather+1972",
+      "forrest+gump+1994",
+      "casablanca+1942",
+      "the+shawshank+redemption+1994",
+      "the+lord+of+the+rings+the+fellowship+of+the+ring+2001",
+      "the+lord+of+the+rings+the+two+towers+2002",
+      "the+usual+suspects+1995",
+      "clerks+1994",
+      "jurassic+park+1993",
+      "pulp+fiction+1994",
+      "the+silence+of+the+lambs+1991",
+      "star+wars+1977",
+      "braveheart+1995",
+      "saving+private+ryan+1998",
+      "schindlers+list+1993",
+      "indiana+jones+and+the+last+crusade+1989",
+      "american+beauty+1999",
+      "apollo+13+1995",
+      "back+to+the+future+1985",
+      "the+lord+of+the+rings+the+return+of+the+king+2003",
+      "american+history+x+1998",
+      "eternal+sunshine+of+the+spotless+mind+2004",
+      "goodfellas+1990",
+      "memento+2000",
+      "the+wrong+trousers+1993",
+      "amlie+2001",
+      "the+wizard+of+oz+1939",
+      "finding+nemo+2003",
+      "shrek+2001",
+      "the+incredibles+2004",
+      "alien+1979"
+    ]
+  },
+  "coverage": {
+    "request_limit": 60000,
+    "event_limit": 320000,
+    "requests": {
+      "tail_rows": 60000,
+      "window_rows": 3204,
+      "duplicates": 0,
+      "other_serving_method": 38,
+      "oldest_utc": "2026-12-05T06:11:07.084661+00:00",
+      "newest_utc": "2026-12-05T09:09:52.105050+00:00",
+      "window_bracketed": true,
+      "observed_ease_serving_versions": {
+        "sha256:46c014df95f797934b22d051eeb49e88776f3ba5a8cfadc15e81dfe6f1fc6a86": 3166
+      }
+    },
+    "kafka_partitions": {
+      "0": {
+        "rows_read": 160000,
+        "oldest_utc": "2026-12-05T05:04:49.112527+00:00",
+        "newest_utc": "2026-12-05T09:09:52+00:00",
+        "window_bracketed": true
+      },
+      "1": {
+        "rows_read": 160000,
+        "oldest_utc": "2026-12-05T05:04:18+00:00",
+        "newest_utc": "2026-12-05T09:09:52+00:00",
+        "window_bracketed": true
+      }
+    },
+    "follow_up_bracketed": true
+  },
+  "metrics": {
+    "unique_users": 3164,
+    "top_10_concentration": {
+      "count": 26576,
+      "total": 31660,
+      "share": 0.8394188250157928
+    },
+    "subsequent_watch_pair_concentration": {
+      "count": 1790,
+      "total": 3250,
+      "share": 0.5507692307692308
+    },
+    "one_hour_hit_rate_at_20": {
+      "count": 1784,
+      "total": 3166,
+      "share": 0.5634870499052432
+    }
+  },
+  "training_snapshot": {
+    "dataset_version": "sha256:ee4a5122ac36b8b726416a48b2fdd552a0b2b630c0369ad6a9811ade86a161e1",
+    "actual_training_start": "2026-11-20T14:41:14+00:00",
+    "actual_training_end": "2026-11-20T17:03:06+00:00",
+    "reference_model_sha256": "929f3381822ab26b74cbfd81ebe5ebede2a3074d352aede6be0b2b75b6c135f5",
+    "pipeline_revision": "0c6d935f5ad9b8ad69d5882e655deb3d41044b2c",
+    "status": "verified",
+    "catalog_title_concentration": {
+      "count": 53,
+      "total": 2000,
+      "share": 0.0265
+    },
+    "training_pair_concentration": {
+      "count": 4600,
+      "total": 5628,
+      "share": 0.8173418621179815
+    }
+  }
+}
