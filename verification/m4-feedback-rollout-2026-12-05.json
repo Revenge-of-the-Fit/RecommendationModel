@@ -1,0 +1,21 @@
+{
+  "release_commit": "ac1e7aaf754faf5b1308e3a975add6bdaa66b276",
+  "service": "api",
+  "primary_slot": "blue",
+  "switched_at_utc": "2026-12-05T21:48:11.134798+00:00",
+  "verified_at_utc": "2026-12-05T21:48:12.401983+00:00",
+  "model_version": "sha256:6f87dded4169f4018ad9a3b38bfca1107dad621f32d93977b232a212ca851583",
+  "serving_version": "sha256:2af3c26b6f5c53f7dca962e802555f531e42370a8d65daed8e24db4baac12bf0",
+  "policy": {
+    "id": "popularity-feedback-v1",
+    "cohort_source_model": "sha256:6f87dded4169f4018ad9a3b38bfca1107dad621f32d93977b232a212ca851583",
+    "cohort_version": "sha256:5b1e78bc9b051077192a040dfeb5af2dec3c4b10d40042232af44b6aaabdf1fe",
+    "cohort_title_count": 53,
+    "target_rank": 10,
+    "last_candidate_rank": 20,
+    "relative_score_margin": 0.1
+  },
+  "window_start_utc": "2026-12-05T21:49:00+00:00",
+  "window_end_utc": "2026-12-05T21:59:00+00:00",
+  "capture_after_utc": "2026-12-05T23:04:00+00:00"
+}
