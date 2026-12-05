@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 # Use the current primary's verified image and model, with the standby serving during its restart.
 set -euo pipefail
-[[ $# == 2 && $2 =~ ^[0-9a-f]{40}$ ]] || { echo 'Usage: deploy_feedback_rerank.sh SERVING_PATCH COMMIT_SHA' >&2; exit 2; }
+usage() { echo 'Usage: deploy_feedback_rerank.sh [--resume blue|green] SERVING_PATCH COMMIT_SHA' >&2; exit 2; }
+resume_slot=
+if [[ ${1:-} == --resume ]]; then
+    [[ $# == 4 && ( $2 == blue || $2 == green ) ]] || usage
+    resume_slot=$2
+    shift 2
+fi
+[[ $# == 2 && $2 =~ ^[0-9a-f]{40}$ ]] || usage
 patch=$(realpath "$1")
 revision=$2
 bundle=$(cd "$(dirname "$0")/.." && pwd)
@@ -12,18 +19,49 @@ cd /home/production
 exec 9>"/tmp/$project-model-update.lock"
 flock -n 9 || { echo 'Another model update or traffic switch is running.' >&2; exit 1; }
 
-slot=$(curl -fsS --max-time 5 "$gateway/health/routing" | python3 -c '
+current_slot() { curl -fsS --max-time 5 "$gateway/health/routing" | python3 -c '
 import json, sys
 r = json.load(sys.stdin)
 if r["primary"] not in ("blue", "green") or r["secondary_percent"] or r.get("experiment"):
     sys.exit("Coordinate the current routing or experiment before this rollout.")
-print(r["primary"])')
+print(r["primary"])'; }
+active=$(current_slot)
+slot=${resume_slot:-$active}
 case "$slot" in
     blue) service=api; port=8083; standby=green; standby_service=api-green ;;
     green) service=api-green; port=8084; standby=blue; standby_service=api ;;
 esac
 box="$project-$service-1"
-before=$(curl -fsS --max-time 5 "http://127.0.0.1:$port/health/model")
+old_image="$project-feedback-before-$service:$revision"
+new_image="$project-feedback-$service:$revision"
+if [[ -n $resume_slot ]]; then
+    [[ $active == "$standby" ]] || { echo 'Resume requires the standby to be serving.' >&2; exit 1; }
+    staged_image=$(docker inspect --format '{{.Image}}' "$box")
+    expected_image=$(docker image inspect --format '{{.Id}}' "$new_image")
+    staged_revision=$(docker exec "$box" printenv APP_REVISION)
+    [[ $staged_image == "$expected_image" && $staged_revision == *"+feedback.$revision" ]] || {
+        echo 'The original slot is not running the staged feedback release.' >&2; exit 1;
+    }
+    before=$(docker exec -i -e PYTHONPATH=/app/src "$box" python - <<'PY'
+import json, os
+from pathlib import Path
+
+from feedback_rerank import BASELINE
+from provenance import manifest_name
+from storage.profiles import content_version
+
+version = json.loads(BASELINE.read_bytes())["serving_version"]
+path = Path(os.environ["PROVENANCE_DIRECTORY"]) / manifest_name(version)
+receipt = json.loads(path.read_bytes())
+if receipt["served_version"] != version or content_version(receipt["identity"]) != version:
+    raise ValueError("Unexpected retained baseline serving version")
+print(json.dumps({"versions": {"serving": version, "model": receipt["identity"]["model"]},
+                  "ranking": receipt["identity"]["ranking"]}))
+PY
+    )
+else
+    before=$(curl -fsS --max-time 5 "http://127.0.0.1:$port/health/model")
+fi
 python3 - "$bundle/$baseline" "$before" <<'PY'
 import json, sys
 from pathlib import Path
@@ -57,13 +95,12 @@ probe() {
     shift
     docker exec -i -e PYTHONPATH=/app/src "$container" python - "$@" < "$bundle/scripts/probe_content_filter.py"
 }
-image_name=$(docker inspect --format '{{.Config.Image}}' "$box")
-[[ ${image_name%:latest} == "$project-$service" ]] || { echo "Unexpected image: $image_name" >&2; exit 1; }
-base_image=$(docker inspect --format '{{.Image}}' "$box")
-old_image="$project-feedback-before-$service:$revision"
-new_image="$project-feedback-$service:$revision"
-docker tag "$base_image" "$old_image"
-docker build --pull=false --build-arg "BASE=$old_image" -t "$new_image" -f - "$bundle" >&2 <<'DOCKERFILE'
+if [[ -z $resume_slot ]]; then
+    image_name=$(docker inspect --format '{{.Config.Image}}' "$box")
+    [[ ${image_name%:latest} == "$project-$service" ]] || { echo "Unexpected image: $image_name" >&2; exit 1; }
+    base_image=$(docker inspect --format '{{.Image}}' "$box")
+    docker tag "$base_image" "$old_image"
+    docker build --pull=false --build-arg "BASE=$old_image" -t "$new_image" -f - "$bundle" >&2 <<'DOCKERFILE'
 ARG BASE
 FROM ${BASE}
 COPY --chown=10001:10001 src/feedback_rerank.py /app/src/feedback_rerank.py
@@ -73,12 +110,15 @@ COPY --chown=10001:10001 src/services/recommendation.py /app/src/services/recomm
 COPY --chown=10001:10001 verification/m4-feedback-baseline-2026-12-05.json /app/verification/
 DOCKERFILE
 
-probe "$project-$standby_service-1" http://127.0.0.1:8082 >&2
-switch "$standby" >&2
-prior_revision=$(docker exec "$box" printenv APP_REVISION || true)
-docker tag "$new_image" "$project-$service:latest"
-APP_REVISION="${prior_revision:-unknown}+feedback.$revision" \
-    "${compose[@]}" up -d --no-deps --no-build --force-recreate "$service" >&2
+    probe "$project-$standby_service-1" http://127.0.0.1:8082 >&2
+    switch "$standby" >&2
+    prior_revision=$(docker exec "$box" printenv APP_REVISION || true)
+    docker tag "$new_image" "$project-$service:latest"
+    APP_REVISION="${prior_revision:-unknown}+feedback.$revision" \
+        "${compose[@]}" up -d --no-deps --no-build --force-recreate "$service" >&2
+else
+    echo "Resuming from staged $service while $standby serves." >&2
+fi
 probe "$box" http://127.0.0.1:8082 >&2
 after=$(curl -fsS --max-time 5 "http://127.0.0.1:$port/health/model")
 python3 - "$before" "$after" "$bundle/$baseline" <<'PY'
@@ -99,7 +139,23 @@ if (not after["versions"].get("serving") or after["versions"]["serving"] == befo
     sys.exit("The replacement version did not verify against the baseline and rerank policy.")
 PY
 
-receipt=$(switch "$slot")
+if [[ -n $resume_slot ]]; then
+    switch_errors=$(mktemp)
+    trap 'rm -f -- "$switch_errors"' EXIT
+    if receipt=$(switch "$slot" 2> "$switch_errors"); then
+        cat "$switch_errors" >&2
+    else
+        cat "$switch_errors" >&2
+        if ! grep -Fq 'Request log was not persisted within 30 seconds' "$switch_errors" ||
+           [[ $(current_slot) != "$standby" ]]; then
+            exit 1
+        fi
+        echo 'The standby is still serving. Retrying the switch once with a new request receipt.' >&2
+        receipt=$(switch "$slot")
+    fi
+else
+    receipt=$(switch "$slot")
+fi
 if ! python3 -c 'import json,sys
 r, h = map(json.loads, sys.argv[1:3])
 if r["public_probes"][sys.argv[3]].get("served_version") != h["versions"]["serving"]:
