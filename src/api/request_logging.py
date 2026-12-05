@@ -184,6 +184,7 @@ class RequestLoggingMiddleware:
                     "response_complete": response_complete,
                     "serving_method": result.method if successful else None,
                     "content_filter": result.content_filter if successful else None,
+                    "feedback_promoted_from_rank": result.feedback_promoted_from_rank if successful else None,
                     "fallback_reason": result.fallback_reason if successful else None,
                     "cached": result.cached if successful else None,
                     "preparation_attempted": result.preparation_attempted if successful else None,

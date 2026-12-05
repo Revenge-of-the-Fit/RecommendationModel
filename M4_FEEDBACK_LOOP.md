@@ -18,7 +18,7 @@ flowchart LR
 
 [Recent-data preparation](src/prepare_recent_data.py) selects its movie pool using the previous artifact's popularity, with movie ID as a tie-break. It then selects recent watch and rating events in that pool and favors active users when applying its user cap. [EASE](src/recommender.py) learns from positive histories, breaks score ties by popularity, and excludes titles with zero positive training popularity. A title with early visibility can therefore collect more feedback and be more likely to enter future models. Viewers who prefer less common titles and the rights holders of those titles could lose discovery opportunities. The effect depends on users actually seeing and acting on the slate, and on the amount of interaction data created outside recommendations.
 
-For [issue 59](https://github.com/Revenge-of-the-Fit/RecommendationModel/issues/59), the proposed intervention is one eligible promotion from ranks 11–20 into rank 10 on EASE slates, within a score margin chosen before rollout. It changes a high-ranked position while keeping the consideration set small. The service's content-safety rules still apply to the final slate. The tradeoff is that a different title at rank 10 may be less useful to that viewer.
+For [issue 59](https://github.com/Revenge-of-the-Fit/RecommendationModel/issues/59), the [serving policy](src/feedback_rerank.py) considers one swap after age filtering. If rank 10 contains a scored EASE title from the frozen popular cohort, the first scored title outside the cohort at ranks 11–20 may replace it. The candidate must score at least `rank_10_score - 0.10 × abs(rank_10_score)`. We fixed the 10% relative margin before deployment to limit the score tradeoff while accommodating the scale of each slate. The swap preserves all slate members and skips titles added by the safety fallback. The serving manifest records the cohort hash and margin, and the request log records the prior rank of any promoted title.
 
 ## Baseline and comparison plan
 
@@ -64,3 +64,15 @@ sudo docker compose --project-name recommendationmodel exec -T "$service" \
 ```
 
 Retention and watch coalescing can change which observations a later run can recover. The committed aggregate JSON is the original capture. Request and watch records stay on the VM.
+
+## Mitigation rollout and production measurement
+
+This is a serving-only release. Run the [rollout script](scripts/deploy_feedback_rerank.sh) from a release containing the committed feedback code, baseline JSON, and capture and safety-probe scripts. Pass a `git diff --binary` patch against the baseline branch's merged revision for `Dockerfile`, `src/feedback_rerank.py`, `src/api/request_logging.py`, `src/models/serving.py`, and `src/services/recommendation.py`, plus the release commit SHA. The rollout checks that the active model and serving hashes match the baseline. It uses the existing model-update lock and routing switch, lets the age-safe standby serve during the primary restart, and returns traffic to the primary with the original model weights. It verifies the new serving hash, unchanged certification policy, and the public response before writing the rollout receipt. The previous primary image and the verified standby remain available for recovery.
+
+Use the rollout receipt with [the capture command](scripts/capture_feedback_rerank.sh). It fixes a 10-minute request window starting with the next complete UTC minute after public verification. The earliest capture is 65 minutes after that request window ends. The audit reuses the original cohort and selects the new serving hash. It also counts logged rank-10 swaps so we can distinguish policy activation from how often a candidate actually qualified. Keep the weights and serving policy in place during the observation window and confirm that the returned coverage brackets the window before using the watch rates.
+
+```bash
+sudo bash scripts/deploy_feedback_rerank.sh "$serving_patch" "$release_commit" > "$HOME/m4-feedback-rollout.json"
+# At or after capture_after_utc in the rollout receipt:
+sudo bash scripts/capture_feedback_rerank.sh "$HOME/m4-feedback-rollout.json" > "$HOME/m4-feedback-post.json"
+```

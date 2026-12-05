@@ -15,6 +15,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from content_ratings import ContentPolicy, age_band, cached_ratings, course_certification, enriched_rating, filter_summary
 from audit_content_safety import audit
+from feedback_rerank import FeedbackRerank
 from services.recommendation import RecommendationService
 from data_quality import profile
 
@@ -71,6 +72,39 @@ class ContentRatingTests(unittest.TestCase):
         self.assertEqual(served.fallback_reason, "deadline")
         self.assertEqual(len(served.recommendations), 20)
         self.assertTrue(all(item.movie_id.startswith("safe-") for item in served.recommendations))
+
+    def test_feedback_promotion_uses_only_age_allowed_scored_titles(self):
+        service = RecommendationService(SimpleNamespace(user_index={}), self.dataset, None)
+        service.feedback_rerank = FeedbackRerank({
+            "source_model": "baseline", "movie_ids": ["safe-9", "safe-10"],
+        })
+        scores = {"safe-9": 1.0, "safe-10": 0.99, "safe-11": 0.90}
+        ranked = [{"movie_id": i, "title": i, "score": scores.get(i, 0.5)} for i in self.ranked if i != "unrated"]
+        ranked.insert(14, {"movie_id": "unrated", "title": "Unrated", "score": 1.0})
+        result = {"method": "ease", "user_id": 1, "recommendations": ranked}
+        expected = self.policy.finish(result, "unknown", 20)
+        original = [item["movie_id"] for item in expected["recommendations"]]
+
+        with patch.object(service, "_rank", return_value=result):
+            served = service.recommend(1)
+        actual = [item.movie_id for item in served.recommendations]
+        self.assertEqual(served.feedback_promoted_from_rank, 12)
+        self.assertEqual(served.content_filter, expected["content_filter"])
+        self.assertEqual(actual[:9], original[:9])
+        self.assertEqual((actual[9], actual[11]), (original[11], original[9]))
+        self.assertEqual(set(actual), set(original))
+
+        lower_scored = [{**item, "score": 0.89} if item["movie_id"] == "safe-11" else item for item in ranked]
+        for method, recommendations in (
+            ("ease", ranked[:15]),  # Eligible defaults may fill the slate but cannot be promoted.
+            ("ease", lower_scored),
+            ("popularity", ranked),
+            ("llm_cold_start", ranked),
+        ):
+            with self.subTest(method=method), patch.object(service, "_rank", return_value={
+                **result, "method": method, "recommendations": recommendations,
+            }):
+                self.assertIsNone(service.recommend(1).feedback_promoted_from_rank)
 
     def test_new_snapshot_overrides_adult_and_rejection_supersedes_last_good(self):
         with tempfile.TemporaryDirectory() as directory:

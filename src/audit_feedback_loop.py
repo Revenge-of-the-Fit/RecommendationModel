@@ -62,7 +62,7 @@ def ranked_movies(record):
 
 
 def collect_requests(db, start, end, model, serving, limit):
-    counts, observed_versions = Counter(), Counter()
+    counts, observed_versions = Counter({"feedback_promotions": 0}), Counter()
     impressions = set()
     oldest = newest = None
     # Scope by the rowid tail first. The live request table has no global time index.
@@ -120,8 +120,13 @@ def collect_requests(db, start, end, model, serving, limit):
             counts["completed_after_window"] += 1
             continue
         impression = user, finished, slate
-        counts["duplicates"] += int(impression in impressions)
+        if impression in impressions:
+            counts["duplicates"] += 1
+            continue
         impressions.add(impression)
+        rank = record.get("feedback_promoted_from_rank")
+        if type(rank) is int and 11 <= rank <= 20:
+            counts["feedback_promotions"] += 1
     return impressions, {
         **counts,
         "oldest_utc": oldest.isoformat() if oldest else None,
@@ -232,6 +237,8 @@ def audit(storage, model_path, model_version, serving, cohort, start, end, reque
                                              start, observation_end, event_limit)
     covered = requests["window_bracketed"] and all(p["window_bracketed"] for p in partitions.values())
     popular = set(cohort["movie_ids"])
+    metrics = summarize(impressions, watches, popular, covered=covered)
+    metrics["rank_10_promotion_rate"] = share(requests["feedback_promotions"], len(impressions))
     return {
         "window": {"start_inclusive_utc": start.isoformat(), "end_exclusive_utc": end.isoformat(),
                    "watch_observation_end_utc": observation_end.isoformat()},
@@ -240,7 +247,7 @@ def audit(storage, model_path, model_version, serving, cohort, start, end, reque
         "cohort": cohort,
         "coverage": {"request_limit": request_limit, "event_limit": event_limit, "requests": requests,
                      "kafka_partitions": partitions, "follow_up_bracketed": covered},
-        "metrics": summarize(impressions, watches, popular, covered=covered),
+        "metrics": metrics,
         "training_snapshot": training_summary(model_path, model_version, popular),
     }
 
