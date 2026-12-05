@@ -39,4 +39,28 @@ Slates measure possible exposure. Kafka watch positions may be the latest retain
 
 ## Production baseline
 
-The capture runs from the active API container with `PYTHONPATH=/app/src` and defaults to that slot's live serving version and model artifact. Run the script with `--end` set to the recorded UTC endpoint to revisit the same time window while the rows remain available. Retention and watch coalescing can change which observations are recoverable. Preserve the original aggregate JSON for the report and leave the request and watch records on the VM.
+On December 5, 2026, the audit enrolled responses from **07:54 to 08:04 UTC**, with watch follow-up through **09:04 UTC**. The retained API rows and both Kafka partition tails bracketed their respective windows. Of 3,204 API rows in the enrollment window, 3,166 were eligible EASE responses for 3,164 distinct users. The other 38 rows used a different serving method. All sampled EASE responses carried serving version `46c014df95f7` and model version `6f87dded4169`. The frozen cohort contains 53 of the model's 527 positive-popularity titles. [Aggregate evidence and exact cohort](verification/m4-feedback-baseline-2026-12-05.json)
+
+| Measure | Count / denominator | Baseline |
+| --- | ---: | ---: |
+| Popular-cohort share of top-10 positions | 26,576 / 31,660 | **83.94%** |
+| Popular-cohort share of later observed user/movie pairs | 1,790 / 3,250 | **55.08%** |
+| One-hour HitRate@20 | 1,784 / 3,166 | **56.35%** |
+| Popular-cohort share of titles in the verified training catalog | 53 / 2,000 | **2.65%** |
+| Popular-cohort share of distinct user/movie training pairs | 4,600 / 5,628 | **81.73%** |
+
+The same small set of titles dominated the top ranks and accounted for over half of later retained watch pairs. That pattern is consistent with popularity reinforcement. Existing demand, other discovery paths, and the age-safety policy can also shape what appears in the slates and watch records. The training snapshot covered November 20, 2026, 14:41:14–17:03:06 UTC. The frozen cohort was selected using popularity learned from that snapshot, so its high training-pair share is partly expected by construction. It provides context for how concentrated the starting model was. This sample does not establish whether these particular recommendations caused the later watches or changed the inputs to a later training run.
+
+Use **83.94%** and **56.35%** as the primary and quality baselines for issue 59. The quality check may capture changes in what users watch after reranking. Since the proposed rerank permutes the same top-20 titles, replaying fixed watch outcomes against the same lists will produce the same HitRate@20.
+
+### Reproduce the capture
+
+On the VM, run from `/home/production` with `service` set to the API slot whose artifact and serving identity match the saved baseline. The example assumes the audit script has been copied to the operator's home directory.
+
+```bash
+sudo docker compose --project-name recommendationmodel exec -T "$service" \
+    env PYTHONPATH=/app/src python - --end 2026-12-05T08:04:00Z \
+    < "$HOME/m4-feedback-audit.py"
+```
+
+Retention and watch coalescing can change which observations a later run can recover. The committed aggregate JSON is the original capture. Request and watch records stay on the VM.
