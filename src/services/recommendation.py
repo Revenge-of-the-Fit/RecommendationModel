@@ -9,6 +9,7 @@ from pathlib import Path
 from cold_start import ColdStartRecommender
 from content_ratings import ContentPolicy, SNAPSHOT
 from dataset import MovieDataset
+from feedback_rerank import FeedbackRerank
 from models.serving import RecommendationResult
 from models.settings import ServingSettings
 from preferences import ColdStartError
@@ -35,6 +36,7 @@ class RecommendationService:
         self.dataset = dataset
         self.content_policy = ContentPolicy(dataset.movies, dataset.users)
         self.ratings_version = file_version(SNAPSHOT)
+        self.feedback_rerank = FeedbackRerank.load()
         self.cold_start = cold_start
         self.versions = versions or {}
         self.profile_import_error = None
@@ -103,6 +105,7 @@ class RecommendationService:
             "top_k": 20,
             "content_policy": {"id": "us-age-v1", "ratings_version": self.ratings_version,
                                "under_13_or_unknown": ["G", "PG"], "teen_additional": ["PG-13"]},
+            "feedback_rerank": self.feedback_rerank.configuration,
             **({"licensing": self.model.licensing_policy} if self.model.licensing_policy else {}),
             **self.settings.model_dump(include={
                 "live_enabled", "live_source_id", "live_topic", "cold_start_wait_seconds",
@@ -134,7 +137,12 @@ class RecommendationService:
                 result = fallback
         # Resolve age after preparation: a first request may just have fetched a newer age.
         band = self.content_policy.serving_band(user_id, self.settings.storage_path) if self.settings else "unknown"
-        return RecommendationResult.model_validate(self.content_policy.finish(result, band, 20, seen))
+        served = self.content_policy.finish(result, band, 20, seen)
+        if served["method"] == "ease":
+            slate = served["recommendations"]
+            scored_count = len(slate) - served["content_filter"]["backfilled"]
+            served["feedback_promoted_from_rank"] = self.feedback_rerank.promote(slate, scored_count)
+        return RecommendationResult.model_validate(served)
 
     def _rank(self, user_id, started, deadline, seen):
         if self.settings is not None and self.settings.live_enabled:

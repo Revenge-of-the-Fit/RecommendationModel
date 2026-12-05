@@ -129,6 +129,13 @@ class ApiRequestLoggingTests(unittest.TestCase):
                 self.assertEqual(response.headers["x-model-version"], "model-2")
                 self.assertEqual(client.get("/health/model").json()["versions"], self.service.versions)
 
+    def test_success_persists_feedback_promotion(self):
+        self.service.recommend.return_value = recommendation_result(method="ease", feedback_promoted_from_rank=12)
+        with patch("api.app.RecommendationService.load", return_value=self.service):
+            with TestClient(create_app(self.settings)) as client:
+                response = client.get("/recommend/42")
+        self.assertEqual(self.read_request(response)["feedback_promoted_from_rank"], 12)
+
     def test_cached_cold_start_response_retains_profile_and_provider_references(self):
         self.service.recommend.return_value = recommendation_result(
             method="llm_cold_start", cached=True, fallback_reason=None,

@@ -1,6 +1,6 @@
 """Pydantic schemas for data passed between the API and serving service."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator
 
@@ -20,6 +20,7 @@ class RecommendationResult(BaseModel):
     recommendations: list[Recommendation] = Field(min_length=1, max_length=20)
     fallback_reason: str | None = None
     content_filter: dict | None = None
+    feedback_promoted_from_rank: Annotated[int, Field(ge=11, le=20)] | None = None
     cached: bool | None = None
     preparation_attempted: bool | None = None
     preparation_wait_ms: float | None = None

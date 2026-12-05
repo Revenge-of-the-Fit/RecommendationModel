@@ -57,6 +57,7 @@ def test_feedback_audit_stays_on_one_serving_version_and_checks_watch_coverage(t
             stamp = start + timedelta(minutes=offset)
             record = {"user_id": user, "finished_at": (stamp + timedelta(seconds=1)).isoformat(),
                       "status": 200, "response_complete": True, "serving_method": "ease",
+                      "feedback_promoted_from_rank": 11 if offset in (0, 2) else None,
                       "versions": {"model": model, "serving": version}, "recommendations": [
                           {"rank": rank, "movie_id": movie} for rank, movie in enumerate(slate, 1)
                       ]}
@@ -80,6 +81,7 @@ def test_feedback_audit_stays_on_one_serving_version_and_checks_watch_coverage(t
         assert result["metrics"]["top_10_concentration"] == {"count": 2, "total": 20, "share": 0.1}
         assert result["metrics"]["subsequent_watch_pair_concentration"] == {"count": 1, "total": 2, "share": 0.5}
         assert result["metrics"]["one_hour_hit_rate_at_20"] == {"count": 1, "total": 2, "share": 0.5}
+        assert result["metrics"]["rank_10_promotion_rate"] == {"count": 1, "total": 2, "share": 0.5}
         assert result["training_snapshot"]["training_pair_concentration"] == {"count": 1, "total": 2, "share": 0.5}
 
         db.execute("DELETE FROM kafka_events WHERE partition=1 AND offset=5")
