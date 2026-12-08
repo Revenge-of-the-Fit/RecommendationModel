@@ -19,7 +19,7 @@ We chose two 90% coverage checks for this audit. One checks that at least 90% of
 | Usable age for all sampled users | 4,496 (79.4%) | 4,913 (80.7%) |
 | p95 API latency | 45.0 ms | 57.1 ms |
 
-In the [baseline](verification/m4-fairness-before.json), the age join identified 4,180 adults ages 18–39 and 259 ages 40+. The eligibility field was absent. In the [after sample](verification/m4-fairness-after.json), 6,083 users were eligible and three were ineligible. A usable age was available for 4,912 of those 6,083 eligible users (80.7%). The 1,171 missing ages could include users from either adult age group.
+In the [baseline](verification/m4-fairness-before.json), the age join identified 4,180 adults ages 18–39 and 259 ages 40+. The eligibility field was absent. In the [after sample](verification/m4-fairness-after.json), 6,083 users were eligible and three were ineligible. A read-only recheck of the same window found an age on file before the request for all 6,083 eligible users (100%). The audit counted 4,912 of those records (80.7%) because they were fetched in the previous 24 hours. The other 1,171 stored ages passed format checks. Of those records, 41 were 24–25 hours old, 502 were 25–48 hours old, and 628 were over 48 hours old.
 
 Among eligible users with a usable adult age, all 4,591 ages 18–39 and all 262 ages 40+ received a full personalized list. Age coverage differed by serving method. It was 80.8% for EASE and 69.7% for cold start after rollout. The sample fell short of the age coverage requirement, so the fairness gap remains undetermined.
 
