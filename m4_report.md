@@ -6,6 +6,8 @@ We traced how user data, watch history, and profile preparation affect access to
 
 ## Fairness analysis and mitigation
 
+**Owner** Muhammad Fouly
+
 We audited each user's first retained recommendation request in comparable ten-minute windows. Usable positive history or a ready profile makes a user eligible. We measured whether the response delivered 20 personalized results and matched age from course records available at request time. The baseline had usable ages for 4,496 of 5,663 users, but eligibility was absent. We deployed [eligibility logging](src/services/recommendation.py) on December 8 using inputs already available to the service. [Rollout evidence](verification/m4-fairness-rollout.json)
 
 Known eligibility rose from **0 of 5,663** to **6,086 of 6,086**. Of the 6,083 users marked eligible after rollout, 4,912 had a usable age (80.7%). That included 4,591 eligible adults ages 18–39 and 262 ages 40+. Age was less often available for cold-start users than EASE users. The audit's 90% age coverage threshold was unmet, so the age-group gap remains unknown. Blue logged 7,181 accepted requests with zero failed or rejected writes. p95 latency rose from 45.0 to 57.1 ms across the two windows, which used different live traffic. [Method, cohort counts, and reproduction steps](M4_FAIRNESS.md)
