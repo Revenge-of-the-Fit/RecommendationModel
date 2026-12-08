@@ -107,9 +107,22 @@ class ServingProvenanceTests(unittest.TestCase):
             result = service.recommend(1)
         expected = self.model.recommend(1, 20)
         self.assertEqual(result.method, "ease")
+        self.assertEqual(result.personalization_eligibility, "eligible")
         self.assertIsNone(result.fallback_reason)
         self.assertEqual([item.movie_id for item in result.recommendations], expected["movie_id"].tolist())
         self.assertEqual([item.score for item in result.recommendations], expected["score"].tolist())
+
+    def test_deadline_fallback_keeps_eligibility_only_if_observed(self):
+        service = RecommendationService.load(self.settings)
+        with patch("services.recommendation.time.monotonic", side_effect=[0.0, 0.0, 0.6]):
+            expired = service.recommend(1)
+        self.assertEqual(expired.method, "popularity")
+        self.assertEqual(expired.personalization_eligibility, "eligible")
+
+        with patch("services.recommendation.time.monotonic", side_effect=[0.0, 0.06]):
+            skipped = service.recommend(1, deadline=0.07)
+        self.assertEqual(skipped.method, "popularity")
+        self.assertEqual(skipped.personalization_eligibility, "unknown")
 
     def test_missing_cache_and_ordinary_popularity_have_distinct_reasons(self):
         service = RecommendationService.load(self.settings)

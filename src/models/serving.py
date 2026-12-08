@@ -19,6 +19,7 @@ class RecommendationResult(BaseModel):
     method: Literal["ease", "llm_cold_start", "popularity"]
     recommendations: list[Recommendation] = Field(min_length=1, max_length=20)
     fallback_reason: str | None = None
+    personalization_eligibility: Literal["eligible", "ineligible", "unknown"] = "unknown"
     content_filter: dict | None = None
     feedback_promoted_from_rank: Annotated[int, Field(ge=11, le=20)] | None = None
     cached: bool | None = None

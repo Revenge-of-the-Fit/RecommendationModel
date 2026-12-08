@@ -186,6 +186,7 @@ class RequestLoggingMiddleware:
                     "content_filter": result.content_filter if successful else None,
                     "feedback_promoted_from_rank": result.feedback_promoted_from_rank if successful else None,
                     "fallback_reason": result.fallback_reason if successful else None,
+                    "personalization_eligibility": result.personalization_eligibility if successful else "unknown",
                     "cached": result.cached if successful else None,
                     "preparation_attempted": result.preparation_attempted if successful else None,
                     "preparation_wait_ms": result.preparation_wait_ms if successful else None,

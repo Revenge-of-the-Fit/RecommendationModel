@@ -134,7 +134,9 @@ class RecommendationService:
         else:
             result = self._rank(user_id, started, deadline, seen)
             if time.monotonic() >= deadline:
-                result = fallback
+                result = {**fallback, "personalization_eligibility": result.get(
+                    "personalization_eligibility", "unknown"
+                )}
         # Resolve age after preparation: a first request may just have fetched a newer age.
         band = self.content_policy.serving_band(user_id, self.settings.storage_path) if self.settings else "unknown"
         served = self.content_policy.finish(result, band, 20, seen)
@@ -195,6 +197,11 @@ class RecommendationService:
                 "fallback_reason": "cold_start_profile_unavailable",
                 "recommendations": self.model.recommend(user_id, 20).to_dict(orient="records"),
             }
+        # The offline path can establish eligibility from the saved model or a usable cached profile.
+        if self.model.has_positive_history(user_id) or result.get("profile_version"):
+            result["personalization_eligibility"] = "eligible"
+        elif self.settings is None or not self.settings.live_enabled:
+            result["personalization_eligibility"] = "ineligible"
         return result
 
     def _recommend_live(self, user_id, history, excluded):
@@ -210,8 +217,8 @@ class RecommendationService:
                         self.cold_start._match_titles(profile["liked_titles"] + profile["disliked_titles"]))
         excluded.update(seen)
         if supported:
-            result = {"user_id": user_id, "method": "ease", "recommendations":
-                      self.model.recommend_from_profile(supported, seen, 20).to_dict(orient="records")}
+            result = {"user_id": user_id, "method": "ease", "personalization_eligibility": "eligible",
+                      "recommendations": self.model.recommend_from_profile(supported, seen, 20).to_dict(orient="records")}
             if saved:
                 reference = saved.get("_provenance") or {}
                 result.update(
@@ -221,7 +228,7 @@ class RecommendationService:
                     prompt_version=reference.get("prompt_version"), schema_version=reference.get("schema_version"),
                 )
         elif saved:
-            result = {"user_id": user_id, "method": "llm_cold_start",
+            result = {"user_id": user_id, "method": "llm_cold_start", "personalization_eligibility": "eligible",
                       **self.cold_start.recommend_profile(saved, 20, seen)}
         elif prepared is None:
             try:
@@ -229,7 +236,7 @@ class RecommendationService:
                 user = users.iloc[0] if not users.empty else None
                 if user is not None and (user.self_description_likes.strip() or user.self_description_dislikes.strip()):
                     result = {"user_id": user_id, "method": "llm_cold_start",
-                              **self.cold_start.recommend(user.self_description_likes, user.self_description_dislikes,
+                              "personalization_eligibility": "eligible", **self.cold_start.recommend(user.self_description_likes, user.self_description_dislikes,
                                                           20, seen, offline=True)}
                 else:
                     result = self._live_fallback(user_id, seen, "live_profile_pending")
@@ -241,4 +248,5 @@ class RecommendationService:
 
     def _live_fallback(self, user_id, seen, reason):
         return {"user_id": user_id, "method": "popularity", "fallback_reason": reason,
+                "personalization_eligibility": "ineligible",
                 "recommendations": self.model.recommend_from_profile(set(), seen, 20, popularity_only=True).to_dict(orient="records")}

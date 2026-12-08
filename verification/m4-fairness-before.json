@@ -1,0 +1,71 @@
+{
+  "window_start_utc": "2026-12-08T16:41:00+00:00",
+  "window_end_utc": "2026-12-08T16:51:00+00:00",
+  "selected_serving_version": "sha256:2af3c26b6f5c53f7dca962e802555f531e42370a8d65daed8e24db4baac12bf0",
+  "retained_window_bracketed": true,
+  "row_limit": 40000,
+  "counts": {
+    "rows_read": 40001,
+    "window_rows": 5663,
+    "unreadable": 0,
+    "other_version_rows": 0,
+    "no_user_id": 0,
+    "eligible": 0,
+    "ineligible": 0,
+    "unknown": 0,
+    "unrecorded": 5663,
+    "usable_outcome": 5663
+  },
+  "first_requests": 5663,
+  "methods": {
+    "ease": {
+      "first_requests": 5629,
+      "valid_as_of_age": 4474
+    },
+    "llm_cold_start": {
+      "first_requests": 27,
+      "valid_as_of_age": 18
+    },
+    "popularity": {
+      "first_requests": 7,
+      "valid_as_of_age": 4
+    }
+  },
+  "valid_as_of_age": 4496,
+  "age_coverage": 0.7939254811937135,
+  "eligibility_coverage": 0.0,
+  "eligible_as_of_age_coverage": null,
+  "age_and_eligibility": {
+    "18_to_39": {
+      "users": 4180,
+      "unrecorded": 4180
+    },
+    "40_to_120": {
+      "users": 259,
+      "unrecorded": 259
+    },
+    "minor": {
+      "users": 57,
+      "unrecorded": 57
+    },
+    "missing_or_stale_age": {
+      "users": 1167,
+      "unrecorded": 1167
+    }
+  },
+  "p95_api_latency_ms": 44.999524019658566,
+  "api_latency_rows": 5663,
+  "observed_personalized_top20_rates": {},
+  "observed_gap": null,
+  "gap_at_most_5_points": null,
+  "request_log_health": {
+    "accepted": 2040089,
+    "written": 2040087,
+    "failed": 2,
+    "rejected": 0,
+    "queued": 0,
+    "healthy": false,
+    "capture_failed": 0,
+    "unavailable": 0
+  }
+}

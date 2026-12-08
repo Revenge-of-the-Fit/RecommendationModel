@@ -1,0 +1,16 @@
+{
+  "switched_at_utc": "2026-12-08T17:23:18.466919+00:00",
+  "serving_version": "sha256:6c6225654dda069b4120929b449c73a63f3c7b25dc742653ce6dc4f5537874d8",
+  "model_version": "sha256:6f87dded4169f4018ad9a3b38bfca1107dad621f32d93977b232a212ca851583",
+  "recommendation_count": 20,
+  "probe_eligibility": "eligible",
+  "primary_slot": "blue",
+  "previous_serving_version": "sha256:2af3c26b6f5c53f7dca962e802555f531e42370a8d65daed8e24db4baac12bf0",
+  "public_probe_request_id": "6b6fb849e8544282b8f1ea2f0baa88e0",
+  "public_probe_latency_ms": 7.473,
+  "ranking_configuration_unchanged": true,
+  "age_safety_probes_passed": {
+    "green": 6,
+    "blue": 6
+  }
+}
