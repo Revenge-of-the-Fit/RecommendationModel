@@ -1,0 +1,81 @@
+{
+  "window_start_utc": "2026-12-08T17:24:00+00:00",
+  "window_end_utc": "2026-12-08T17:34:00+00:00",
+  "selected_serving_version": "sha256:6c6225654dda069b4120929b449c73a63f3c7b25dc742653ce6dc4f5537874d8",
+  "retained_window_bracketed": true,
+  "row_limit": 40000,
+  "counts": {
+    "rows_read": 40001,
+    "window_rows": 6086,
+    "unreadable": 0,
+    "other_version_rows": 0,
+    "no_user_id": 0,
+    "eligible": 6083,
+    "ineligible": 3,
+    "unknown": 0,
+    "unrecorded": 0,
+    "usable_outcome": 6086
+  },
+  "first_requests": 6086,
+  "methods": {
+    "ease": {
+      "first_requests": 6050,
+      "valid_as_of_age": 4889
+    },
+    "llm_cold_start": {
+      "first_requests": 33,
+      "valid_as_of_age": 23
+    },
+    "popularity": {
+      "first_requests": 3,
+      "valid_as_of_age": 1
+    }
+  },
+  "valid_as_of_age": 4913,
+  "age_coverage": 0.8072625698324022,
+  "eligibility_coverage": 1.0,
+  "eligible_as_of_age_coverage": 0.8074963011671873,
+  "age_and_eligibility": {
+    "18_to_39": {
+      "users": 4592,
+      "eligible": 4591,
+      "eligible_outcome_known": 4591,
+      "personalized_top20": 4591,
+      "ineligible": 1
+    },
+    "40_to_120": {
+      "users": 262,
+      "eligible": 262,
+      "eligible_outcome_known": 262,
+      "personalized_top20": 262
+    },
+    "minor": {
+      "users": 59,
+      "eligible": 59,
+      "eligible_outcome_known": 59,
+      "personalized_top20": 0
+    },
+    "missing_or_stale_age": {
+      "users": 1173,
+      "eligible": 1171,
+      "eligible_outcome_known": 1171,
+      "personalized_top20": 1158,
+      "ineligible": 2
+    }
+  },
+  "p95_api_latency_ms": 57.058149948716164,
+  "api_latency_rows": 6086,
+  "observed_personalized_top20_rates": {},
+  "observed_gap": null,
+  "gap_at_most_5_points": null,
+  "request_log_health": {
+    "accepted": 7181,
+    "written": 7181,
+    "failed": 0,
+    "rejected": 0,
+    "queued": 0,
+    "healthy": true,
+    "capture_failed": 0,
+    "unavailable": 0
+  }
+}

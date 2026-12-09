@@ -130,11 +130,15 @@ class ApiRequestLoggingTests(unittest.TestCase):
                 self.assertEqual(client.get("/health/model").json()["versions"], self.service.versions)
 
     def test_success_persists_feedback_promotion(self):
-        self.service.recommend.return_value = recommendation_result(method="ease", feedback_promoted_from_rank=12)
+        self.service.recommend.return_value = recommendation_result(
+            method="ease", feedback_promoted_from_rank=12, personalization_eligibility="eligible"
+        )
         with patch("api.app.RecommendationService.load", return_value=self.service):
             with TestClient(create_app(self.settings)) as client:
                 response = client.get("/recommend/42")
-        self.assertEqual(self.read_request(response)["feedback_promoted_from_rank"], 12)
+        record = self.read_request(response)
+        self.assertEqual(record["feedback_promoted_from_rank"], 12)
+        self.assertEqual(record["personalization_eligibility"], "eligible")
 
     def test_cached_cold_start_response_retains_profile_and_provider_references(self):
         self.service.recommend.return_value = recommendation_result(
