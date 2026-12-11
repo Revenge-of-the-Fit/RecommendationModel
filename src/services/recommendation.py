@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from cold_start import ColdStartRecommender
-from content_ratings import ContentPolicy, SNAPSHOT
+from content_ratings import BLOCKLIST, ContentPolicy, SNAPSHOT
 from dataset import MovieDataset
 from feedback_rerank import FeedbackRerank
 from models.serving import RecommendationResult
@@ -36,6 +36,7 @@ class RecommendationService:
         self.dataset = dataset
         self.content_policy = ContentPolicy(dataset.movies, dataset.users)
         self.ratings_version = file_version(SNAPSHOT)
+        self.blocklist_version = file_version(BLOCKLIST)
         self.feedback_rerank = FeedbackRerank.load()
         self.cold_start = cold_start
         self.versions = versions or {}
@@ -103,7 +104,7 @@ class RecommendationService:
         return {
             "policy": "ease-with-profile-and-popularity-fallback",
             "top_k": 20,
-            "content_policy": {"id": "us-age-v1", "ratings_version": self.ratings_version,
+            "content_policy": {"id": "us-age-v1", "ratings_version": self.ratings_version, "blocklist_version": self.blocklist_version,
                                "under_13_or_unknown": ["G", "PG"], "teen_additional": ["PG-13"]},
             "feedback_rerank": self.feedback_rerank.configuration,
             **({"licensing": self.model.licensing_policy} if self.model.licensing_policy else {}),
