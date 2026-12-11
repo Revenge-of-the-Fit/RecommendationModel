@@ -14,6 +14,8 @@ if phase == "before":
     parser.add_argument("--before", required=True, type=lambda v: datetime.fromisoformat(v.replace("Z", "+00:00")),
                         help="UTC timestamp from before containment, e.g. 2026-12-02T01:00:00+00:00")
 parser.add_argument("--limit", type=int, default=2000)
+parser.add_argument("--listed", default="")
+parser.add_argument("--top", type=int, default=15)
 args = parser.parse_args(sys.argv[2:])
 if not 1 <= args.limit <= 20000 or (phase == "before" and args.before.utcoffset() is None):
     parser.error("Use a timezone-aware cutoff and a sample limit from 1 to 20000")
