@@ -29,3 +29,17 @@ The baseline audit found zero slates containing a listed title in 20,000 success
 We deployed a nine-title blocklist that filters ranked and backfill candidates in every age band. Both API slots reported the same blocklist version and passed probes covering all nine titles. [Content policy](src/content_ratings.py) · [Rollout receipt](verification/m4-safety-pr75-rollout.json)
 
 The repeat audit from 13:38–14:25 UTC found zero listed titles across 20,000 slates, including 19,762 adult-band slates. Every slate had 20 recommendations, and the adult band recorded zero removals. API p95 latency was 48.0 ms before and 47.6 ms after. The different traffic windows limit latency attribution, and zero hits in both samples leave any reduction in exposure unmeasured. The policy excludes nine titles for adults as well, and R-rated titles are outside its scope. [Post-deployment audit](verification/m4-safety-pr75-after.json)
+
+## Feedback loop risks
+
+We traced how EASE rankings can influence viewing and how those views return through Kafka to a training pipeline that selects movies using prior model popularity. Early visibility can give popular titles more training data and reduce discovery for viewers who prefer less common titles. External discovery and existing demand can also drive watches. A bounded promotion of a similarly scored, less popular title can reduce concentration in the most visible ranks. [World–machine diagram and analysis](M4_FEEDBACK_LOOP.md#anticipated-risk)
+
+## Feedback loop analysis and mitigation
+
+**Owner** William Blackwood
+
+**Reviewer** Sara Santini ([PR #72](https://github.com/Revenge-of-the-Fit/RecommendationModel/pull/72))
+
+We froze a cohort of 53 popular titles and audited 3,166 baseline and 7,273 post-deployment EASE responses using the same model weights. At baseline the cohort occupied 83.94% of top-10 positions and accounted for 55.08% of later retained watch pairs, a pattern consistent with popularity reinforcement. After age filtering, the deployed rerank can move one scored title outside the cohort from ranks 11–20 to rank 10 within a 10% relative score margin. The swap preserves top-20 membership and can give the promoted title more visibility at the cost of a lower model score at rank 10. [Audit method](src/audit_feedback_loop.py) · [Baseline](verification/m4-feedback-baseline-2026-12-05.json) · [Rerank](src/feedback_rerank.py) · [Rollout](verification/m4-feedback-rollout-2026-12-05.json)
+
+Top-10 concentration fell to 82.66%. Reversing the 1,193 logged swaps on the same post-deployment slates showed a 1.64 percentage-point reduction due to the rerank. One-hour HitRate@20 fell from 56.35% to 2.28%. The windows were nearly 14 hours apart, and the later window had substantially fewer retained watch pairs per user. The comparison leaves the effect on viewing quality and future training unresolved. [Post-deployment evidence](verification/m4-feedback-post-2026-12-05.json)
