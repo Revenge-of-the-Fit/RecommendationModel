@@ -198,7 +198,7 @@ and p95 latency of 36.57 ms. All accepted writes persisted, forty readiness
 checks passed, and Kafka cursors advanced without a restart. No ordinary
 request attempted preparation or was budget-deferred. Both generic responses
 had `no_description_or_positive_history`.
-[Full before/after table](m4_report.md#security)
+[Full before/after table](m4_report.md#security-analysis-and-mitigation)
 
 The missing share of requested lookups rose from 7.82% to 12.72%, despite fewer
 lookups overall. Job selection, traffic mix, delayed legacy refreshes, and the
