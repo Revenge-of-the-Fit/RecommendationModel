@@ -42,4 +42,4 @@ The adult band is where a mis-aged minor would be, so its zero is our estimate o
 
 ## After deployment
 
-The [milestone report](m4_report.md#safety) summarizes the [post-deployment audit](verification/m4-safety-pr75-after.json) and the [rollout checks on both slots](verification/m4-safety-pr75-rollout.json).
+The [milestone report](m4_report.md#safety-analysis-and-mitigation) summarizes the [post-deployment audit](verification/m4-safety-pr75-after.json) and the [rollout checks on both slots](verification/m4-safety-pr75-rollout.json).
