@@ -43,3 +43,48 @@ We traced how EASE rankings can influence viewing and how those views return thr
 We froze a cohort of 53 popular titles and audited 3,166 baseline and 7,273 post-deployment EASE responses using the same model weights. At baseline the cohort occupied 83.94% of top-10 positions and accounted for 55.08% of later retained watch pairs, a pattern consistent with popularity reinforcement. After age filtering, the deployed rerank can move one scored title outside the cohort from ranks 11–20 to rank 10 within a 10% relative score margin. The swap preserves top-20 membership and can give the promoted title more visibility at the cost of a lower model score at rank 10. [Audit method](src/audit_feedback_loop.py) · [Baseline](verification/m4-feedback-baseline-2026-12-05.json) · [Rerank](src/feedback_rerank.py) · [Rollout](verification/m4-feedback-rollout-2026-12-05.json)
 
 Top-10 concentration fell to 82.66%. Reversing the 1,193 logged swaps on the same post-deployment slates showed a 1.64 percentage-point reduction due to the rerank. One-hour HitRate@20 fell from 56.35% to 2.28%. The windows were nearly 14 hours apart, and the later window had substantially fewer retained watch pairs per user. The comparison leaves the effect on viewing quality and future training unresolved. [Post-deployment evidence](verification/m4-feedback-post-2026-12-05.json)
+
+## Security risks
+
+We used STRIDE to trace public requests through both serving slots, preparation
+queues, course metadata, and the paid LLM. A user ID is not proof of account
+ownership or existence. Requests for distinct IDs can create work that continues
+after the HTTP response falls back, competing with legitimate signups for worker
+time and external services. Per-user caching and per-process queue limits do not
+bound durable work across both slots.
+
+We propose one shared admission budget for public-triggered preparation, with
+the existing age-filtered fallback when it is exhausted. Request logging and
+recommendation-result events must not bypass it. Signup, watch, and rating
+preparation would retain an independent background path.
+[Data flow and STRIDE findings](M4_SECURITY.md#anticipated-risk)
+
+## Security analysis and mitigation
+
+**Owner:** Daniel Urbonas
+
+We audited the path from an unprepared public request to durable preparation.
+The worker lock prevents concurrent paid cache misses, but request persistence
+and Kafka recommendation results can still enqueue distinct users. Retry
+backoff limits how soon one job repeats, not how many jobs public traffic can
+create.
+
+The [telemetry audit](src/audit_cold_start.py) measures missing-user metadata
+lookups per 1,000 retained backend requests, cold-start fallback frequency, and
+p50/p95/p99 API latency in the same fixed window. It records coverage and both
+serving identities. Missing metadata can reflect real new users or upstream
+delays, and proxy/backend records cannot reliably identify the original caller.
+
+The [production baseline](verification/m4-security-before.json) covers December 11,
+07:28:58-07:38:58 UTC. Among 3,284 retained successful requests, there were no
+cold-start fallbacks or preparation attempts. User-metadata fetches had 170
+missing-ID lookups, or **51.77 per 1,000 requests**. API p50/p95/p99 latency was
+19.63/41.91/52.92 ms. Both table tails bracketed the window.
+
+The sample shows missing metadata, but not the anticipated serving degradation.
+Background preparation and retries are ordinary explanations, and metadata
+records cannot identify which public request created a job. Cumulative logging
+failures also mean the retained sample is not guaranteed complete. We propose a
+shared public-work budget and compare its capacity benefit with deferrals,
+fallback frequency, and latency for legitimate cold users.
+[Threat model, audit method, and proposed control](M4_SECURITY.md)
