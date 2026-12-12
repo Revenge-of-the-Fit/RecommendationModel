@@ -40,8 +40,12 @@ def approximate_upper_row(db, end):
     return lo
 
 
-def audit(db, folder, count, end=None):
-    movies = {m["movie_id"]: enriched_rating(m["movie_id"], m) for m in read_table(folder, "movies.csv.gz")}
+def audit(db, folder, count, end=None, listed=frozenset(), top=15):
+    table = read_table(folder, "movies.csv.gz")
+    movies = {m["movie_id"]: enriched_rating(m["movie_id"], m) for m in table}
+    titles = {m["movie_id"]: m.get("title") for m in table}
+    listed = frozenset(listed)
+    listed_by_band, listed_titles, restricted = defaultdict(Counter), Counter(), Counter()
     users = {int(u["user_id"]): age_band(u.get("age")) for u in read_table(folder, "users.csv.gz")}
     upper = approximate_upper_row(db, end)
     rows = db.execute("SELECT started_at, record_json FROM recommendation_requests WHERE rowid <= ? ORDER BY rowid DESC LIMIT ?",
@@ -74,6 +78,11 @@ def audit(db, folder, count, end=None):
         ids = [item["movie_id"] for item in r.get("recommendations", [])]
         stat["short_lists"] += int(len(ids) < 20)
         ratings = [movies.get(i, "Unknown") for i in ids]
+        hits = listed.intersection(ids)
+        listed_by_band[band]["slates"] += 1
+        listed_by_band[band]["slates_with_listed"] += bool(hits)
+        listed_titles.update(hits)
+        restricted.update(i for i in set(ids) if movies.get(i) in ("R", "NC-17"))
         stat["items"] += len(ids)
         stat["unknown_rating_items"] += ratings.count("Unknown")
         stat["known_over_age_limit"] += sum(rating != "Unknown" and rating not in ALLOWED[band]
@@ -86,6 +95,14 @@ def audit(db, folder, count, end=None):
     return {"sampled_rows": len(times), "unreadable": unreadable, "first_utc": min(times, default=None),
             "last_utc": max(times, default=None), "statuses": statuses, "methods": methods,
             "serving_versions": versions, "bands": bands,
+            "listed": {"ids": sorted(listed),
+                       "slates": sum(b["slates"] for b in listed_by_band.values()),
+                       "slates_with_listed": sum(b["slates_with_listed"] for b in listed_by_band.values()),
+                       "slates_per_title": dict(listed_titles),
+                       "by_band": {band: {"slates": c["slates"], "slates_with_listed": c["slates_with_listed"]}
+                                    for band, c in listed_by_band.items()}},
+            "top_restricted": [{"movie_id": i, "title": titles.get(i), "rating": movies[i], "slates": n}
+                               for i, n in sorted(restricted.items(), key=lambda item: (-item[1], item[0]))[:top]],
             "p95_api_latency_ms": latencies[math.ceil(.95*len(latencies))-1] if latencies else None}
 
 
@@ -93,10 +110,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, default=2000)
     parser.add_argument("--before", type=datetime.fromisoformat, help="UTC cutoff for a historical sample")
+    parser.add_argument("--listed", default="", help="Comma-separated movie IDs to count per slate")
+    parser.add_argument("--top", type=int, default=15, help="How many most-served R/NC-17 titles to list")
     args = parser.parse_args()
     if not 1 <= args.limit <= 20000 or (args.before and args.before.utcoffset() is None):
         parser.error("Use 1–20000 rows and a timezone-aware cutoff")
     uri = Path(os.environ["STORAGE_PATH"]).resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
-        report = audit(db, Path(os.getenv("DATA_DIRECTORY", "/app/data")), args.limit, args.before)
+        report = audit(db, Path(os.getenv("DATA_DIRECTORY", "/app/data")), args.limit, args.before,
+                       frozenset(filter(None, args.listed.split(","))), args.top)
     print(json.dumps({"captured_at": datetime.now(timezone.utc).isoformat(), **report}, indent=2))

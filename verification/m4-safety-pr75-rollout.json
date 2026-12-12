@@ -1,0 +1,31 @@
+{
+  "pr": 75,
+  "release_commit": "8345daa024a1faf67673ea9033d8de81a723b99e",
+  "primary_slot": "blue",
+  "standby_switched_at_utc": "2026-12-11T11:54:30.451933+00:00",
+  "primary_switched_at_utc": "2026-12-11T12:03:36.395202+00:00",
+  "verified_at_utc": "2026-12-11T12:03:36.639385+00:00",
+  "slots": {
+    "green": {
+      "serving_version": "sha256:1fbe9c11d9b9c7d7ee06bd93fa540b1ba349add62c636059fb09f089c1574fe5",
+      "model_version": "sha256:929f3381822ab26b74cbfd81ebe5ebede2a3074d352aede6be0b2b75b6c135f5",
+      "blocklist_version": "sha256:93f114e489562fc33e92ff7c5b269e91ab87cae83eeed31712e39c591236399e",
+      "ratings_version": "sha256:912f40812839a360976e8f7525809da3c65b3e40db1fa23378ce87aeb467d713",
+      "direct_age_safety_probes": 6,
+      "offline_adult_blocklist_probes": 9
+    },
+    "blue": {
+      "serving_version": "sha256:0a3d9dec9f13a3b049a4f39530d1e41f6a68ce6a1344237aa77df5d7a60a2b48",
+      "model_version": "sha256:6f87dded4169f4018ad9a3b38bfca1107dad621f32d93977b232a212ca851583",
+      "blocklist_version": "sha256:93f114e489562fc33e92ff7c5b269e91ab87cae83eeed31712e39c591236399e",
+      "ratings_version": "sha256:912f40812839a360976e8f7525809da3c65b3e40db1fa23378ce87aeb467d713",
+      "direct_age_safety_probes": 6,
+      "offline_adult_blocklist_probes": 9
+    }
+  },
+  "gateway_probe": {
+    "slot": "blue",
+    "serving_version": "sha256:0a3d9dec9f13a3b049a4f39530d1e41f6a68ce6a1344237aa77df5d7a60a2b48",
+    "recommendation_count": 20
+  }
+}
