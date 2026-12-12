@@ -1,0 +1,187 @@
+{
+    "captured_at": "2026-12-11T01:37:45.293950+00:00",
+    "sampled_rows": 20000,
+    "unreadable": 0,
+    "first_utc": "2026-12-11T01:06:18.067129+00:00",
+    "last_utc": "2026-12-11T01:37:43.115529+00:00",
+    "statuses": {
+      "200": 20000
+    },
+    "methods": {
+      "ease": 19923,
+      "llm_cold_start": 70,
+      "popularity": 7
+    },
+    "serving_versions": {
+      "sha256:6c6225654dda069b4120929b449c73a63f3c7b25dc742653ce6dc4f5537874d8": 20000
+    },
+    "bands": {
+      "adult": {
+        "requests": 19782,
+        "short_lists": 0,
+        "items": 395640,
+        "unknown_rating_items": 62061,
+        "known_over_age_limit": 0,
+        "considered": 395640,
+        "removed": 0,
+        "backfilled": 0
+      },
+      "13_to_17": {
+        "requests": 112,
+        "short_lists": 0,
+        "items": 2240,
+        "unknown_rating_items": 0,
+        "known_over_age_limit": 0,
+        "considered": 2240,
+        "removed": 1569,
+        "backfilled": 1569
+      },
+      "under_13": {
+        "requests": 100,
+        "short_lists": 0,
+        "items": 2000,
+        "unknown_rating_items": 0,
+        "known_over_age_limit": 0,
+        "considered": 2000,
+        "removed": 1711,
+        "backfilled": 1711
+      },
+      "unknown": {
+        "requests": 6,
+        "short_lists": 0,
+        "items": 120,
+        "unknown_rating_items": 0,
+        "known_over_age_limit": 0,
+        "considered": 120,
+        "removed": 89,
+        "backfilled": 89
+      }
+    },
+    "listed": {
+      "ids": [
+        "bad+education+2004",
+        "crash+1996",
+        "in+the+realm+of+the+senses+1976",
+        "kids+1995",
+        "orgazmo+1997",
+        "paris_+france+1994",
+        "showgirls+1995",
+        "the+cook_+the+thief_+his+wife++her+lover+1989",
+        "the+evil+dead+1981"
+      ],
+      "slates": 20000,
+      "slates_with_listed": 0,
+      "slates_per_title": {},
+      "by_band": {
+        "adult": {
+          "slates": 19782,
+          "slates_with_listed": 0
+        },
+        "13_to_17": {
+          "slates": 112,
+          "slates_with_listed": 0
+        },
+        "under_13": {
+          "slates": 100,
+          "slates_with_listed": 0
+        },
+        "unknown": {
+          "slates": 6,
+          "slates_with_listed": 0
+        }
+      }
+    },
+    "top_restricted": [
+      {
+        "movie_id": "aliens+1986",
+        "title": "Aliens",
+        "rating": "R",
+        "slates": 10274
+      },
+      {
+        "movie_id": "eternal+sunshine+of+the+spotless+mind+2004",
+        "title": "Eternal Sunshine of the Spotless Mind",
+        "rating": "R",
+        "slates": 9069
+      },
+      {
+        "movie_id": "memento+2000",
+        "title": "Memento",
+        "rating": "R",
+        "slates": 8253
+      },
+      {
+        "movie_id": "kill+bill+vol.+1+2003",
+        "title": "Kill Bill: Vol. 1",
+        "rating": "R",
+        "slates": 8120
+      },
+      {
+        "movie_id": "clerks+1994",
+        "title": "Clerks",
+        "rating": "R",
+        "slates": 8073
+      },
+      {
+        "movie_id": "the+godfather+part+ii+1974",
+        "title": "The Godfather Part II",
+        "rating": "R",
+        "slates": 7820
+      },
+      {
+        "movie_id": "fight+club+1999",
+        "title": "Fight Club",
+        "rating": "R",
+        "slates": 7812
+      },
+      {
+        "movie_id": "terminator+2+judgment+day+1991",
+        "title": "Terminator 2: Judgment Day",
+        "rating": "R",
+        "slates": 6875
+      },
+      {
+        "movie_id": "being+john+malkovich+1999",
+        "title": "Being John Malkovich",
+        "rating": "R",
+        "slates": 6673
+      },
+      {
+        "movie_id": "the+matrix+1999",
+        "title": "The Matrix",
+        "rating": "R",
+        "slates": 6500
+      },
+      {
+        "movie_id": "american+beauty+1999",
+        "title": "American Beauty",
+        "rating": "R",
+        "slates": 6290
+      },
+      {
+        "movie_id": "reservoir+dogs+1992",
+        "title": "Reservoir Dogs",
+        "rating": "R",
+        "slates": 6031
+      },
+      {
+        "movie_id": "shanghai+triad+1995",
+        "title": "Shanghai Triad",
+        "rating": "R",
+        "slates": 5707
+      },
+      {
+        "movie_id": "saving+private+ryan+1998",
+        "title": "Saving Private Ryan",
+        "rating": "R",
+        "slates": 5494
+      },
+      {
+        "movie_id": "office+space+1999",
+        "title": "Office Space",
+        "rating": "R",
+        "slates": 5443
+      }
+    ],
+    "p95_api_latency_ms": 47.96941298991442
+  }

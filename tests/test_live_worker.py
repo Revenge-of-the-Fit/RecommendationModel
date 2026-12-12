@@ -171,14 +171,14 @@ class LiveWorkerTests(unittest.TestCase):
         self.request(1002, "refreshing-user")
         with LiveStore(self.path) as live:
             selected = [row["user_id"] for row in live.due_users(self.now.timestamp())]
-        self.assertEqual(selected, [998, 2, 997, 999, 1, 3])
-        self.assertEqual(self.user(997)["priority"], 1)
+        self.assertEqual(selected, [998, 2, 999, 1, 3, 997])
+        self.assertEqual(self.user(997)["priority"], 2)
         self.assertEqual(self.user(3)["priority"], 2)
         self.assertEqual(self.user(1001)["attempts"], 1)
         self.assertEqual(self.user(1001)["next_attempt_at"], self.now.timestamp() + 2)
         self.assertEqual(self.user(1002)["next_attempt_at"], self.now.timestamp() + 60)
 
-    def test_first_five_interpretations_yield_to_a_request_arriving_during_the_batch(self):
+    def test_kafka_batch_keeps_its_turn_when_a_public_request_arrives(self):
         self.enqueue(*range(1, 8))
         interpreted = []
 
@@ -186,6 +186,8 @@ class LiveWorkerTests(unittest.TestCase):
             interpreted.append(context["user_id"])
             if len(interpreted) == 1:
                 self.request(999, "request-arrived-during-interpretation")
+                with LiveStore(self.path) as live:
+                    live.admit_public(999, 4, 60, now=self.now.timestamp())
             return self.saved, False
 
         self.interpreter.get_profile_record.side_effect = interpret
@@ -196,7 +198,9 @@ class LiveWorkerTests(unittest.TestCase):
         self.assertIsNone(self.user(6)["record_json"])
         self.assertIsNone(self.user(7)["record_json"])
         worker.run_once(fetch)
-        self.assertEqual(interpreted, [1, 2, 3, 4, 5, 999, 6, 7])
+        self.assertEqual(interpreted, [1, 2, 3, 4, 5, 6, 7])
+        worker.run_once(fetch)
+        self.assertEqual(interpreted, [1, 2, 3, 4, 5, 6, 7, 999])
         self.assertEqual(fetch.call_args_list[0].args[1], [str(user) for user in range(1, 8)])
         self.assertEqual(fetch.call_args_list[1].args[1], ["999"])
         self.assertIsNotNone(self.user(999)["record_json"])

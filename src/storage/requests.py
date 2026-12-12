@@ -8,7 +8,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from storage.database import StorageError, open_database
-from storage.live import queue_user
 from storage.payloads import load_json, pack_json, unpack_json
 
 
@@ -81,8 +80,6 @@ class RequestStore:
                 if unpack_json(existing) != record[3]:
                     raise StorageError("A request ID already exists with a different record")
             inserted = cursor.rowcount == 1
-            if inserted:
-                queue_user(self.connection, record[2])
         return inserted
 
     def get_request(self, request_id: str) -> dict | None:

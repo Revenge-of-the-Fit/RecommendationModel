@@ -2,7 +2,9 @@ import logging
 import json
 import threading
 import queue
+import sqlite3
 from contextlib import nullcontext
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import preferences
@@ -20,6 +22,12 @@ TRANSIENT_ERRORS = {
     "ConnectTimeout", "ReadTimeout", "WriteTimeout", "PoolTimeout",
     "APIConnectionError", "APITimeoutError", "MissingMetadata",
 }
+
+
+@dataclass(frozen=True)
+class PreparationResult:
+    completed: bool
+    admission: str
 
 
 def transient_failure(error_type, http_status=None):
@@ -76,18 +84,30 @@ class LiveProfileWorker:
     def prepare(self, user_id, timeout):
         """Share a queued job; the HTTP caller never performs metadata or LLM I/O."""
         if timeout <= 0 or self.stop_event.is_set() or self.thread is None:
-            return False
+            return PreparationResult(False, "unavailable")
         with self.pending_lock:
             event = self.pending.get(user_id)
+            admission = "shared"
             if event is None:
-                event = threading.Event()
+                if self.urgent.full():
+                    return PreparationResult(False, "deferred_queue")
                 try:
-                    self.urgent.put_nowait(user_id)
-                except queue.Full:
-                    return False
+                    with LiveStore(self.settings.storage_path, busy_timeout=0.02) as live:
+                        admission = live.admit_public(
+                            user_id, self.settings.public_preparation_limit,
+                            self.settings.public_preparation_window_seconds,
+                            now=self._now().timestamp(),
+                        )
+                except (sqlite3.Error, OSError) as error:
+                    LOGGER.error("Public preparation admission unavailable (%s)", type(error).__name__)
+                    return PreparationResult(False, "deferred_storage")
+                if admission not in ("admitted", "shared"):
+                    return PreparationResult(False, admission)
+                event = threading.Event()
+                self.urgent.put_nowait(user_id)
                 self.pending[user_id] = event
             self.wake_event.set()
-        return event.wait(timeout)
+        return PreparationResult(event.wait(timeout), admission)
 
     def _run(self):
         while not self.stop_event.is_set():
@@ -107,6 +127,11 @@ class LiveProfileWorker:
                     with self.pending_lock:
                         self.pending.pop(user_id).set()
                     self.urgent.task_done()
+            if user_id is not None and not self.stop_event.is_set():
+                try:
+                    self.run_once()
+                except Exception as error:
+                    LOGGER.error("Live background preparation failed (%s)", type(error).__name__)
             if self.urgent.empty():
                 self.wake_event.wait(self.poll_seconds)
                 self.wake_event.clear()
@@ -133,14 +158,21 @@ class LiveProfileWorker:
             if not self.version_refreshed:
                 live.refresh_version(self.interpretation_version)
                 self.version_refreshed = True
-            if user_id is not None:
-                live.enqueue(user_id)
             pending = live.due_users(
                 self._now().timestamp(), limit=200, interpretation_version=self.interpretation_version,
                 user_id=user_id,
             )
+            if user_id is None:
+                event_jobs = [job for job in pending if job["event_backed"]]
+                pending = event_jobs or pending[:1]
             if not pending or self.stop_event.is_set():
                 return
+            for job in pending:
+                if not job["event_backed"]:
+                    live.claim_public(
+                        job["user_id"], self.settings.public_preparation_window_seconds,
+                        now=self._now().timestamp(),
+                    )
             try:
                 fetcher = fetcher if fetcher is not None else self.fetcher
                 client = nullcontext(fetcher) if fetcher is not None else MetadataHttpFetcher(
@@ -169,7 +201,7 @@ class LiveProfileWorker:
                         )
                 profile_calls = 0
                 for job in pending:
-                    if self.stop_event.is_set() or profile_calls >= 5 or (profile_calls and not self.urgent.empty()):
+                    if self.stop_event.is_set() or profile_calls >= 5:
                         break
                     user_id = job["user_id"]
                     snapshot = collection.snapshots.get(str(user_id))

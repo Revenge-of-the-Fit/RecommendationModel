@@ -1,0 +1,150 @@
+{
+  "raw_capture_on_vm": "/home/durbonas/m4-security-evidence-cf40786e9531/m4-security-before.json",
+  "raw_capture_sha256": "395b88b8096c1ff0a0bb686e950c9a0d0e9078b2f8b6dc36de2a96eefb4be11b",
+  "captured_at_utc": "2026-12-11T07:43:59.172373+00:00",
+  "window_start_utc": "2026-12-11T07:28:58.786518+00:00",
+  "window_end_utc": "2026-12-11T07:38:58.786518+00:00",
+  "coverage": {
+    "requests": {
+      "rows_read": 40000,
+      "window_rows": 3284,
+      "unreadable": 0,
+      "invalid_timestamps": 0,
+      "row_limit": 40000,
+      "oldest_utc": "2026-12-11T05:52:52.012424+00:00",
+      "newest_utc": "2026-12-11T07:43:58.047409+00:00",
+      "window_bracketed": true
+    },
+    "metadata_fetches": {
+      "rows_read": 20000,
+      "window_rows": 576,
+      "unreadable": 0,
+      "invalid_timestamps": 0,
+      "row_limit": 20000,
+      "oldest_utc": "2026-12-11T01:17:21.945974+00:00",
+      "newest_utc": "2026-12-11T07:43:58.291213+00:00",
+      "window_bracketed": true
+    }
+  },
+  "counts": {
+    "requests": 3284,
+    "successful": 3284,
+    "cold_start_fallbacks": 0,
+    "popularity": 0,
+    "preparation_attempted": 0,
+    "missing_user_ids": 170,
+    "requested_user_ids": 2173,
+    "user_fetches": 576,
+    "invalid_fetch_records": 0
+  },
+  "serving_versions": {
+    "sha256:6c6225654dda069b4120929b449c73a63f3c7b25dc742653ce6dc4f5537874d8": 3284
+  },
+  "methods": {
+    "ease": 3271,
+    "llm_cold_start": 13
+  },
+  "fallback_reasons": {
+    "none": 3284
+  },
+  "preparation_admissions": {
+    "unrecorded": 3284
+  },
+  "metadata_http_statuses": {
+    "200": 560,
+    "400": 16
+  },
+  "metadata_errors": {
+    "none": 560,
+    "HttpError": 16
+  },
+  "missing_user_lookups_per_1000_requests": 51.76613885505481,
+  "cold_start_fallback_share": 0.0,
+  "deferred_budget_share": null,
+  "latency_ms": {
+    "rows": 3284,
+    "p50": 19.627651199698448,
+    "p95": 41.906011290848255,
+    "p99": 52.92365327477455,
+    "cold_fallback_rows": 0,
+    "cold_fallback_p95": null,
+    "metadata_rows": 576,
+    "metadata_p95": 7.1240000000000006
+  },
+  "limits": [
+    "Denominator is retained backend requests, including retries, not unique public requests.",
+    "Missing IDs include absent, rejected, and temporarily unavailable metadata, not proven fake users.",
+    "Metadata totals include Kafka, refresh, and public work; they are not request-attributed.",
+    "Timestamp bounds do not establish complete ingestion or successful request logging.",
+    "API latency excludes gateway/network time; proxy addresses do not identify the original caller.",
+    "No raw IDs, descriptions, addresses, headers, or provider responses are exported."
+  ],
+  "deployment": {
+    "routing": {
+      "primary": "blue",
+      "secondary_percent": 0,
+      "generation": "a5b52a3fc6f842f6972763dc29a57522"
+    },
+    "shared_event_volume_verified": true,
+    "slots": {
+      "blue": {
+        "versions": {
+          "model": "sha256:6f87dded4169f4018ad9a3b38bfca1107dad621f32d93977b232a212ca851583",
+          "dataset": "sha256:f45b10a6bd359bdeb5d0ea3aaa0b188fb3748e55b5e11c7caa5035dba2d175b8",
+          "serving": "sha256:6c6225654dda069b4120929b449c73a63f3c7b25dc742653ce6dc4f5537874d8",
+          "training_dataset": "sha256:ee4a5122ac36b8b726416a48b2fdd552a0b2b630c0369ad6a9811ade86a161e1"
+        },
+        "storage_http_status": 503,
+        "logging": {
+          "healthy": false,
+          "accepted": 2006221,
+          "written": 2005548,
+          "failed": 673,
+          "rejected": 0,
+          "capture_failed": 0,
+          "unavailable": 0,
+          "profile_import_error": null,
+          "last_error": "OperationalError"
+        }
+      },
+      "green": {
+        "versions": {
+          "model": "sha256:929f3381822ab26b74cbfd81ebe5ebede2a3074d352aede6be0b2b75b6c135f5",
+          "dataset": "sha256:f45b10a6bd359bdeb5d0ea3aaa0b188fb3748e55b5e11c7caa5035dba2d175b8",
+          "serving": "sha256:c4d6477c97d0f054b24aa1dc3bce5c8351b47e32e43b585570d218c98b01d3cc",
+          "training_dataset": "sha256:14584db07c9c373052c321f2fe4b0d2dd13ed5abaf76bb020e239bf2581fe364"
+        },
+        "storage_http_status": 503,
+        "logging": {
+          "healthy": false,
+          "accepted": 408427,
+          "written": 408416,
+          "failed": 11,
+          "rejected": 0,
+          "capture_failed": 0,
+          "unavailable": 0,
+          "profile_import_error": null,
+          "last_error": "OperationalError"
+        }
+      }
+    }
+  },
+  "preflight_logging_observation": {
+    "first_capture_utc": "2026-12-11T07:36:18.612679+00:00",
+    "last_capture_utc": "2026-12-11T07:43:59.172373+00:00",
+    "deltas": {
+      "blue": {
+        "accepted": 2528,
+        "written": 2528,
+        "failed": 0,
+        "rejected": 0
+      },
+      "green": {
+        "accepted": 0,
+        "written": 0,
+        "failed": 0,
+        "rejected": 0
+      }
+    }
+  }
+}

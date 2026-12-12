@@ -476,7 +476,7 @@ class LiveUserTests(unittest.TestCase):
         self.event(1, "GET /data/m/b/1.mpg", source="another-cluster")
         with closing(sqlite3.connect(self.path)) as connection:
             exact = connection.execute("SELECT source_id,topic,partition,offset,source_fingerprint,raw_value,parsed_json FROM kafka_events ORDER BY source_id,offset").fetchall()
-            for table in ("live_event_cursors", "live_interactions", "live_users"):
+            for table in ("live_event_cursors", "live_interactions", "live_users", "cold_start_budget"):
                 connection.execute(f"DROP TABLE {table}")
             connection.execute("DROP INDEX watch_by_user_movie")
             connection.execute("PRAGMA user_version=4")

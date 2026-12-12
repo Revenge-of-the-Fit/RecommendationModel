@@ -140,6 +140,20 @@ class ApiRequestLoggingTests(unittest.TestCase):
         self.assertEqual(record["feedback_promoted_from_rank"], 12)
         self.assertEqual(record["personalization_eligibility"], "eligible")
 
+    def test_budget_deferral_is_logged_without_changing_successful_response(self):
+        self.service.recommend.return_value = recommendation_result(
+            preparation_attempted=True, preparation_admission="deferred_budget",
+            preparation_wait_ms=2,
+        )
+        with patch("api.app.RecommendationService.load", return_value=self.service):
+            with TestClient(create_app(self.settings)) as client:
+                response = client.get("/recommend/42")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.text, "movie_b,movie_a")
+        record = self.read_request(response)
+        self.assertEqual(record["preparation_admission"], "deferred_budget")
+        self.assertEqual(record["preparation_wait_ms"], 2)
+
     def test_cached_cold_start_response_retains_profile_and_provider_references(self):
         self.service.recommend.return_value = recommendation_result(
             method="llm_cold_start", cached=True, fallback_reason=None,

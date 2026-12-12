@@ -1,0 +1,213 @@
+{
+  "raw_capture_on_vm": "/home/durbonas/m4-security-evidence-cf40786e9531/m4-security-after.json",
+  "raw_capture_sha256": "434b99d43611a28caf8405ad8660ed1ce45a29ad8620be0935eb751118763b32",
+  "captured_at_utc": "2026-12-11T09:14:01.665360+00:00",
+  "window_start_utc": "2026-12-11T08:59:00+00:00",
+  "window_end_utc": "2026-12-11T09:09:00+00:00",
+  "coverage": {
+    "requests": {
+      "rows_read": 40000,
+      "window_rows": 2987,
+      "unreadable": 0,
+      "invalid_timestamps": 0,
+      "row_limit": 40000,
+      "oldest_utc": "2026-12-11T07:09:07.080210+00:00",
+      "newest_utc": "2026-12-11T09:14:00.070383+00:00",
+      "window_bracketed": true
+    },
+    "metadata_fetches": {
+      "rows_read": 20000,
+      "window_rows": 256,
+      "unreadable": 0,
+      "invalid_timestamps": 0,
+      "row_limit": 20000,
+      "oldest_utc": "2026-12-11T02:07:54.721289+00:00",
+      "newest_utc": "2026-12-11T09:13:58.328418+00:00",
+      "window_bracketed": true
+    }
+  },
+  "counts": {
+    "requests": 2987,
+    "successful": 2987,
+    "cold_start_fallbacks": 2,
+    "popularity": 2,
+    "preparation_attempted": 0,
+    "missing_user_ids": 43,
+    "requested_user_ids": 338,
+    "user_fetches": 256,
+    "invalid_fetch_records": 0
+  },
+  "serving_versions": {
+    "sha256:926891cd2b3673b76f935d1a528f474f06014a45bdda06ce06261e8310ba764a": 2987
+  },
+  "methods": {
+    "ease": 2981,
+    "llm_cold_start": 4,
+    "popularity": 2
+  },
+  "fallback_reasons": {
+    "none": 2985,
+    "no_description_or_positive_history": 2
+  },
+  "preparation_admissions": {
+    "not_requested": 2987
+  },
+  "metadata_http_statuses": {
+    "200": 234,
+    "400": 22
+  },
+  "metadata_errors": {
+    "none": 234,
+    "HttpError": 22
+  },
+  "missing_user_lookups_per_1000_requests": 14.395714763977235,
+  "cold_start_fallback_share": 0.0006695681285570807,
+  "deferred_budget_share": 0.0,
+  "latency_ms": {
+    "rows": 2987,
+    "p50": 17.72919576615095,
+    "p95": 36.570980213582516,
+    "p99": 45.31009402126074,
+    "cold_fallback_rows": 2,
+    "cold_fallback_p95": 12.067698873579502,
+    "metadata_rows": 256,
+    "metadata_p95": 7.0489999999999995
+  },
+  "limits": [
+    "Denominator is retained backend requests, including retries, not unique public requests.",
+    "Missing IDs include absent, rejected, and temporarily unavailable metadata, not proven fake users.",
+    "Metadata totals include Kafka, refresh, and public work; they are not request-attributed.",
+    "Timestamp bounds do not establish complete ingestion or successful request logging.",
+    "API latency excludes gateway/network time; proxy addresses do not identify the original caller.",
+    "No raw IDs, descriptions, addresses, headers, or provider responses are exported."
+  ],
+  "post_capture_ingestion_check": {
+    "observed_at_utc": "2026-12-11T09:26:59.334951+00:00",
+    "latest_retained_rows": [
+      [
+        0,
+        2520250642,
+        "2026-12-11T09:26:59+00:00"
+      ],
+      [
+        1,
+        2520250707,
+        "2026-12-11T09:26:59+00:00"
+      ]
+    ],
+    "event_age_seconds": [
+      0.334951,
+      0.334951
+    ]
+  },
+  "deployment": {
+    "routing": {
+      "primary": "blue",
+      "secondary_percent": 0,
+      "generation": "644354a2812f409788d545f85a2576ab"
+    },
+    "shared_event_volume_verified": true,
+    "slots": {
+      "blue": {
+        "versions": {
+          "model": "sha256:6f87dded4169f4018ad9a3b38bfca1107dad621f32d93977b232a212ca851583",
+          "dataset": "sha256:f45b10a6bd359bdeb5d0ea3aaa0b188fb3748e55b5e11c7caa5035dba2d175b8",
+          "serving": "sha256:926891cd2b3673b76f935d1a528f474f06014a45bdda06ce06261e8310ba764a",
+          "training_dataset": "sha256:ee4a5122ac36b8b726416a48b2fdd552a0b2b630c0369ad6a9811ade86a161e1"
+        },
+        "storage_http_status": 200,
+        "logging": {
+          "healthy": true,
+          "accepted": 16328,
+          "written": 16328,
+          "failed": 0,
+          "rejected": 0,
+          "capture_failed": 0,
+          "unavailable": 0,
+          "profile_import_error": null,
+          "last_error": null
+        }
+      },
+      "green": {
+        "versions": {
+          "model": "sha256:929f3381822ab26b74cbfd81ebe5ebede2a3074d352aede6be0b2b75b6c135f5",
+          "dataset": "sha256:f45b10a6bd359bdeb5d0ea3aaa0b188fb3748e55b5e11c7caa5035dba2d175b8",
+          "serving": "sha256:cb35ea85e2fc98d18bf6a31b61acaefcab5b8098e510aa2775ba6af038d10bd6",
+          "training_dataset": "sha256:14584db07c9c373052c321f2fe4b0d2dd13ed5abaf76bb020e239bf2581fe364"
+        },
+        "storage_http_status": 200,
+        "logging": {
+          "healthy": true,
+          "accepted": 10,
+          "written": 10,
+          "failed": 0,
+          "rejected": 0,
+          "capture_failed": 0,
+          "unavailable": 0,
+          "profile_import_error": null,
+          "last_error": null
+        }
+      }
+    }
+  },
+  "observation": {
+    "start_utc": "2026-12-11T08:59:00.029468+00:00",
+    "end_utc": "2026-12-11T09:09:00.018463+00:00",
+    "public_readiness_checks": 40,
+    "public_readiness_failures": 0,
+    "slots": {
+      "blue": {
+        "accepted": 2987,
+        "written": 2987,
+        "failed": 0,
+        "rejected": 0,
+        "capture_failed": 0,
+        "unavailable": 0
+      },
+      "green": {
+        "accepted": 0,
+        "written": 0,
+        "failed": 0,
+        "rejected": 0,
+        "capture_failed": 0,
+        "unavailable": 0
+      }
+    },
+    "kafka_before": {
+      "running": true,
+      "restarts": 0
+    },
+    "kafka_after": {
+      "running": true,
+      "restarts": 0
+    },
+    "event_cursors_before": [
+      [
+        "cmu-movielog",
+        "movielog2",
+        0,
+        2519720787
+      ],
+      [
+        "cmu-movielog",
+        "movielog2",
+        1,
+        2519720786
+      ]
+    ],
+    "event_cursors_after": [
+      [
+        "cmu-movielog",
+        "movielog2",
+        0,
+        2519912530
+      ],
+      [
+        "cmu-movielog",
+        "movielog2",
+        1,
+        2519912530
+      ]
+    ]
+  }
+}

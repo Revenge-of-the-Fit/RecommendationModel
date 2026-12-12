@@ -237,6 +237,30 @@ def open_database(path: Path, busy_timeout: float = 1.0) -> sqlite3.Connection:
                 """)
             connection.execute(f"PRAGMA user_version={DATABASE_SCHEMA_VERSION}")
             connection.commit()
+        # Like event-history control tables, this additive extension leaves the
+        # base version readable by old writers during a coordinated rolling update.
+        if not connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='cold_start_budget'",
+        ).fetchone():
+            connection.execute("BEGIN IMMEDIATE")
+            if not connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='cold_start_budget'",
+            ).fetchone():
+                connection.execute("ALTER TABLE live_users ADD COLUMN event_backed INTEGER NOT NULL DEFAULT 0")
+                connection.execute("ALTER TABLE live_users ADD COLUMN request_pending INTEGER NOT NULL DEFAULT 0")
+                # Only Kafka signup (0) or watch/rating (2) events set these priorities on
+                # unprepared jobs; request logging used 1, so those rows stay unattributed.
+                connection.execute(
+                    "UPDATE live_users SET event_backed=1 WHERE record_json IS NULL AND priority IN (0, 2)",
+                )
+                connection.execute("""
+                    CREATE TABLE cold_start_budget (
+                        id INTEGER PRIMARY KEY CHECK(id=1),
+                        window_started_at REAL NOT NULL,
+                        admitted INTEGER NOT NULL
+                    )
+                """)
+            connection.commit()
         return connection
     except Exception:
         connection.rollback()

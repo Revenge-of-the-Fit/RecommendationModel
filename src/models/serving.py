@@ -25,6 +25,10 @@ class RecommendationResult(BaseModel):
     cached: bool | None = None
     preparation_attempted: bool | None = None
     preparation_wait_ms: float | None = None
+    preparation_admission: Literal[
+        "admitted", "shared", "cooldown", "deferred_budget", "deferred_queue",
+        "deferred_storage", "unavailable",
+    ] | None = None
     llm_model: str | None = None
     profile_version: str | None = None
     profile_id: str | None = None
