@@ -14,6 +14,8 @@ We audited each user's first retained recommendation request in comparable ten-m
 
 Known eligibility rose from **0 of 5,663** to **6,086 of 6,086**. All 6,083 eligible users had an age on file (100%). For 1,171 users, the record was older than 24 hours, leaving 4,912 usable ages (80.7%). Usable ages included 4,591 eligible adults ages 18–39 and 262 ages 40+. Fresh ages were less common for cold-start users than EASE users. The audit's 90% threshold was unmet, so the age-group gap remains unknown. Blue logged 7,181 accepted requests with zero failed or rejected writes. p95 latency rose from 45.0 to 57.1 ms across the two windows, which used different live traffic. [Method, cohort counts, and reproduction steps](M4_FAIRNESS.md)
 
+In a follow-up using all ages on file at request time, both adult groups had 100% fully personalized delivery, a gap of zero percentage points. The 13 misses among users with older age records were minors whose lists included age-appropriate popular replacements. [Follow-up method and counts](M4_FAIRNESS.md#what-changes-when-we-include-older-age-records)
+
 ## Safety risks
 
 We used a failure modes and effects analysis to trace how the recorded age determines which titles a user receives. An age recorded incorrectly as 18 or older can put a minor in the adult band and expose them to NC-17 titles. We prioritized this failure by scoring severity, occurrence, and detectability. Blocking the nine known NC-17 titles across all age bands reduces reliance on the age record. [Hazard analysis and scores](M4_SAFETY.md#hazard-analysis)
