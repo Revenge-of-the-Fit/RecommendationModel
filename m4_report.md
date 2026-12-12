@@ -61,7 +61,7 @@ different control.
 The safety change withholds nine catalog titles classified NC-17 from every age
 band. This does not depend on the user's recorded age. It reduces adult catalog
 choice and does not cover every unsuitable title, including R-rated movies.
-[Hazard analysis and frozen list](https://github.com/Revenge-of-the-Fit/RecommendationModel/blob/8345daa024a1faf67673ea9033d8de81a723b99e/M4_SAFETY.md)
+[Hazard analysis and scores](M4_SAFETY.md#hazard-analysis)
 
 ## Risk analyses and mitigations
 
@@ -100,6 +100,9 @@ cannot be attributed to logging alone. The fairness gap remains undetermined.
 ### Feedback loops
 
 **Owner:** William Blackwood
+
+**Reviewer:** Sara Santini
+([PR 72](https://github.com/Revenge-of-the-Fit/RecommendationModel/pull/72))
 
 We froze the 53 most popular titles, the top 10% of positive-popularity titles
 in the model, and measured their share of top-ten positions. The baseline used
@@ -161,20 +164,31 @@ fallback frequency, and latency for legitimate cold users.
 
 **Owner:** Sara Santini
 
-The [safety baseline](https://github.com/Revenge-of-the-Fit/RecommendationModel/blob/8345daa024a1faf67673ea9033d8de81a723b99e/verification/m4-safety-before.json)
-contains 20,000 successful persisted requests from December 11, 01:06-01:37 UTC.
-None of the 19,782 adult-band slates or 218 minor/unknown-age slates contained
-a listed NC-17 title. This is a negative result for that sample, not proof that
-a minor with an incorrect adult age is protected. We do not know users' true
-ages, and the records measure recommendations rather than viewing or harm.
+**Reviewer:** William Blackwood
+([review on PR 75](https://github.com/Revenge-of-the-Fit/RecommendationModel/pull/75#pullrequestreview-6300437895))
 
-The implementation in [PR 75](https://github.com/Revenge-of-the-Fit/RecommendationModel/pull/75)
-removes the nine listed IDs from all serving paths and backfills from eligible
-catalog popularity. It records a blocklist hash in model health. The cost is
-withholding nine of 2,569 catalog titles, or 0.35%, from adults too. R-rated
-titles remain outside this control. The recorded production evidence describes
-the baseline, not a measured effect of the new blocklist.
-[Hazard analysis, classifications, and implementation](https://github.com/Revenge-of-the-Fit/RecommendationModel/blob/8345daa024a1faf67673ea9033d8de81a723b99e/M4_SAFETY.md)
+The baseline audit found zero slates containing a listed title in 20,000
+successful requests from 01:06-01:37 UTC on December 11, including zero in
+19,782 adult-band slates. The adult band is a proxy for where mis-aged minors
+would be served. The logs establish recommended titles and assigned bands,
+not true age or actual viewing.
+[Auditor](src/audit_content_safety.py) ·
+[Baseline](verification/m4-safety-before.json)
+
+We deployed the nine-title blocklist across ranked and backfill candidates in
+every age band. Both slots reported the same blocklist version and passed
+probes covering all nine titles.
+[Content policy](src/content_ratings.py) ·
+[Rollout](verification/m4-safety-pr75-rollout.json)
+
+The repeat audit from 13:38-14:25 UTC found zero listed titles in 20,000 slates,
+including 19,762 adult-band slates. Every slate had twenty recommendations,
+and adults recorded zero removals. p95 was 48.0 ms before and 47.6 ms after.
+Different traffic windows limit attribution; zero hits in both samples leave
+the exposure reduction unmeasured. The policy also excludes nine titles for
+adults, while R-rated titles remain outside its scope.
+[After audit](verification/m4-safety-pr75-after.json) ·
+[Hazard analysis](M4_SAFETY.md)
 
 ## Incident postmortem
 

@@ -6,9 +6,9 @@ Issue 67 contained the incident with a fixed list. Issue 68 replaces that list w
 |---|---|
 | Under 13 or unknown | G, PG |
 | 13 through 17 | G, PG, PG-13 |
-| 18 and over | All, including Unknown |
+| 18 and over | All, including Unknown, except the 9 NC-17 titles in [the frozen list](src/content_blocklist.csv), which no user receives |
 
-The latest locally stored course user snapshot takes precedence over the original course user file. A missing age, rejected newer record or unreadable age store takes the most restrictive path. An adult's ordinary ranking stays in order. For restricted lists we retain eligible ranked items, then fill empty positions from catalog popularity using unseen movies. An empty ranking uses the age-appropriate default pool, which can re-offer a previously seen movie once per slate if the unseen pool runs out. A shortage of eligible candidates yields a shorter list. Zero eligible candidates makes the slot unavailable so the gateway can try its other slot.
+The latest locally stored course user snapshot takes precedence over the original course user file. A missing age, rejected newer record or unreadable age store takes the most restrictive path. An adult's ordinary ranking stays in order, apart from those 9 titles, which we remove and replace from catalog popularity. For restricted lists we retain eligible ranked items, then fill empty positions from catalog popularity using unseen movies. An empty ranking uses the age-appropriate default pool, which can re-offer a previously seen movie once per slate if the unseen pool runs out. A shortage of eligible candidates yields a shorter list. Zero eligible candidates makes the slot unavailable so the gateway can try its other slot.
 
 ## Certification data
 

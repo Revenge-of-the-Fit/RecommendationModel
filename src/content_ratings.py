@@ -8,8 +8,19 @@ from pathlib import Path
 
 RATINGS = ("G", "PG", "PG-13", "R", "NC-17")
 SNAPSHOT = Path(__file__).with_name("us_content_ratings.csv")
+BLOCKLIST = Path(__file__).with_name("content_blocklist.csv")
 ALLOWED = {"unknown": frozenset(RATINGS[:2]), "under_13": frozenset(RATINGS[:2]),
            "13_to_17": frozenset(RATINGS[:3])}
+
+
+@lru_cache(maxsize=1)
+def blocked_ids():
+    """Frozen movie IDs withheld from every age band, including adults."""
+    with BLOCKLIST.open(encoding="utf-8", newline="") as stream:
+        ids = [row["movie_id"] for row in csv.DictReader(stream)]
+    if len(set(ids)) != len(ids) or not all(ids):
+        raise ValueError("Invalid content blocklist")
+    return frozenset(ids)
 
 
 def course_certification(record):
@@ -71,7 +82,8 @@ def age_band(value):
 
 
 class ContentPolicy:
-    def __init__(self, movies, users):
+    def __init__(self, movies, users, blocked=None):
+        self.blocked = blocked_ids() if blocked is None else frozenset(blocked)
         self.ratings = {r["movie_id"]: r.get("content_rating", "Unknown") for r in movies.to_dict("records")}
         self.titles = dict(zip(movies.movie_id, movies.title))
         self.bands = dict(zip(users.user_id, users.age.map(age_band))) if "age" in users else {}
@@ -85,9 +97,9 @@ class ContentPolicy:
                 if math.isfinite(score):
                     scores[movie_id] = score
         order = sorted(self.ratings, key=lambda i: (-scores.get(i, 0), i))
-        self.defaults = {band: tuple(i for i in order if self.ratings[i] in allowed)
+        self.defaults = {band: tuple(i for i in order if self.ratings[i] in allowed and i not in self.blocked)
                          for band, allowed in ALLOWED.items()}
-        self.defaults["adult"] = tuple(order)
+        self.defaults["adult"] = tuple(i for i in order if i not in self.blocked)
 
     def serving_band(self, user_id, storage_path):
         from storage.metadata import COURSE_METADATA_SOURCE, latest_snapshot
@@ -104,12 +116,12 @@ class ContentPolicy:
 
     def select(self, ids, band, limit, seen=()):
         ranked = list(dict.fromkeys(ids))[:limit]
-        if band == "adult" and ranked:
+        if band == "adult" and ranked and self.blocked.isdisjoint(ranked):
             return ranked, 0
         if band not in self.defaults:
             band = "unknown"
         allowed = ALLOWED.get(band)
-        kept = [i for i in ranked if allowed is None or self.ratings.get(i) in allowed]
+        kept = [i for i in ranked if i not in self.blocked and (allowed is None or self.ratings.get(i) in allowed)]
         removed = len(ranked) - len(kept)
         if len(kept) < limit:
             taken = set(kept)
