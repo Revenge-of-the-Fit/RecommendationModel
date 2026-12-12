@@ -110,6 +110,7 @@ class RecommendationService:
             **self.settings.model_dump(include={
                 "live_enabled", "live_source_id", "live_topic", "cold_start_wait_seconds",
                 "recommendation_budget_seconds",
+                "public_preparation_limit", "public_preparation_window_seconds",
             }),
         }
 
@@ -136,7 +137,9 @@ class RecommendationService:
             if time.monotonic() >= deadline:
                 result = {**fallback, "personalization_eligibility": result.get(
                     "personalization_eligibility", "unknown"
-                )}
+                ), **{field: result[field] for field in (
+                    "preparation_attempted", "preparation_wait_ms", "preparation_admission",
+                ) if field in result}}
         # Resolve age after preparation: a first request may just have fetched a newer age.
         band = self.content_policy.serving_band(user_id, self.settings.storage_path) if self.settings else "unknown"
         served = self.content_policy.finish(result, band, 20, seen)
@@ -166,18 +169,19 @@ class RecommendationService:
                         deadline - 0.05,
                     ) - time.monotonic())
                     waiting = time.monotonic()
-                    completed = self.live_worker.prepare(user_id, wait)
+                    preparation = self.live_worker.prepare(user_id, wait)
                     waited_ms = (time.monotonic() - waiting) * 1000
-                    if completed and time.monotonic() < deadline - 0.01:
+                    if preparation.completed and time.monotonic() < deadline - 0.01:
                         try:
                             history = read_live_user(self.settings.storage_path, user_id,
                                                      self.settings.live_source_id, self.settings.live_topic)
                         except (sqlite3.Error, OSError, ValueError):
                             pass
-                    result = self._recommend_live(user_id, history, seen) if completed else fallback
+                    result = self._recommend_live(user_id, history, seen) if preparation.completed else fallback
                     return {**result,
                         "preparation_attempted": wait > 0,
                         "preparation_wait_ms": waited_ms,
+                        "preparation_admission": preparation.admission,
                     }
                 return self._recommend_live(user_id, history, seen)
         try:

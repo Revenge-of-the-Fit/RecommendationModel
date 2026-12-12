@@ -25,6 +25,49 @@ it returns the existing fallback; background work may finish for the next reques
 `PROFILE_QUEUE_SIZE` defaults to 1024. Provider/metadata retries remain outside HTTP
 waiting. Cached profiles and exclusions are reused immediately.
 
+## M4 cold-start admission control
+
+The [shared budget](M4_SECURITY.md#implemented-mitigation) defaults to four new
+public preparations per 60 seconds across both slots. `PUBLIC_PREPARATION_LIMIT`
+and `PUBLIC_PREPARATION_WINDOW_SECONDS` configure it through the shared API
+environment. Both slots must use the same settings and events volume.
+
+Capture the baseline before deploying:
+
+```bash
+bash scripts/capture_cold_start.sh > "$HOME/m4-security-before.json"
+```
+
+Use the [two-slot workflow](M3_DEPLOYMENT.md): update `kafka`, then the inactive
+API, verify it, switch traffic, and update the former primary. All three must be
+upgraded. Preserve model weights, volumes, private configuration, and any
+image-only safety or fairness changes. Run the existing
+[safety probes](scripts/probe_content_filter.py) and persisted-request checks
+before switching; record both serving identities and the rollback image tags.
+
+Production uses `STORAGE_BUSY_TIMEOUT=10` in the private environment for
+background writes; public admission has its own 20 ms SQLite lock timeout.
+Allow the large profile-cache reconciliation to finish before promoting a slot.
+Kafka's five-minute shutdown grace drains buffered watches. Check processing
+offsets and retained timestamps after restart; do not reset offsets to skip replay.
+
+Once both slots and ingestion are verified, observe ten minutes and allow five
+minutes for ingestion. Select that same-length UTC window for the after capture:
+
+```bash
+bash scripts/capture_cold_start.sh --require-budget \
+  --start "$START_UTC" --end "$END_UTC" > "$HOME/m4-security-after.json"
+```
+
+Compare lookup rate, fallbacks, deferrals and latency with their coverage and
+logging counters. The [report](M4_SECURITY.md#production-results-and-tradeoffs)
+records the actual rollout and comparison. Full capture JSON stays on the VM.
+If verification fails, retain the verified serving slot and roll back using the
+saved images. Additive database fields need not be removed, but old workers
+remove the admission protection.
+
+## Earlier single-API workflow
+
 After uploading a reviewed revision, rebuild only the API with
 `docker compose --project-name recommendationmodel up -d --build --no-deps api`.
 This avoids rerunning fixed-M0 provisioning and preserves the named volumes.

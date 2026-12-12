@@ -1,5 +1,6 @@
 import json
 import queue
+import sqlite3
 import threading
 import time
 import unittest
@@ -55,6 +56,8 @@ class FirstRequestTests(unittest.TestCase):
         f = self.fixture
         service = f.service()
         worker = f.worker(service.cold_start)
+        with LiveStore(f.path) as live:
+            live.admit_public(42, 4, 60, now=f.clock().timestamp())
         with f.sdk(), patch.object(LiveStore, "ingest", side_effect=AssertionError("historical replay")):
             worker.run_once(user_id=42)
         self.assertEqual(service.recommend(42).method, "llm_cold_start")
@@ -128,12 +131,87 @@ class FirstRequestTests(unittest.TestCase):
         worker = f.worker(service.cold_start)
         worker.thread = threading.Thread()  # Queue behavior without a running consumer.
         worker.urgent = queue.Queue(maxsize=1)
-        self.assertFalse(worker.prepare(42, 0.001))
-        self.assertFalse(worker.prepare(43, 0.001))
+        self.assertFalse(worker.prepare(42, 0.001).completed)
+        self.assertEqual(worker.prepare(43, 0.001).admission, "deferred_queue")
         self.assertEqual(set(worker.pending), {42})
         worker.thread = None
         self.assertEqual(normalize_description("  Crime\n dramas  "), "Crime dramas")
         self.assertEqual(len(normalize_description("x" * 3000)), 2000)
+
+    def test_exhausted_budget_returns_fast_fallback_without_metadata_or_logging_bypass(self):
+        f = self.fixture
+        from storage.requests import RequestStore
+
+        with LiveStore(f.path) as live:
+            for user in range(100, 104):
+                self.assertEqual(live.admit_public(user, 4, 60, now=f.clock().timestamp()), "admitted")
+                live.claim_public(user, 86400, now=f.clock().timestamp())
+        with f.sdk() as create:
+            service = self.start_service()
+            started = time.monotonic()
+            result = service.recommend(42)
+            self.assertLess(time.monotonic() - started, 0.15)
+            self.assertEqual(result.method, "popularity")
+            self.assertEqual(result.preparation_admission, "deferred_budget")
+            with RequestStore(f.path) as requests:
+                requests.save_request({
+                    "request_id": "deferred", "user_id": 42, "started_at": f.clock.iso(),
+                })
+            self.assertIsNone(f.queue(42))
+            self.assertEqual(f.fetch_calls, [])
+            create.assert_not_called()
+            f.event(1, "GET /create_account")
+            service.live_worker.wake_event.set()
+            f.wait_until(lambda: f.state()["prepared"] is not None)
+            self.assertEqual(service.recommend(42).method, "llm_cold_start")
+            self.assertEqual(create.call_count, 1)
+
+    def test_worker_gives_background_work_a_turn_between_urgent_jobs(self):
+        worker = self.fixture.worker(self.fixture.service().cold_start)
+        worker.urgent.put_nowait(42)
+        worker.urgent.put_nowait(43)
+        worker.pending = {user: threading.Event() for user in (42, 43)}
+        calls = []
+
+        def iteration(*, user_id=None):
+            calls.append(user_id)
+            if user_id is None:
+                worker.stop_event.set()
+
+        with patch.object(worker, "run_once", side_effect=iteration):
+            worker._run()
+        self.assertEqual(calls, [42, None])
+        self.assertEqual(list(worker.urgent.queue), [43])
+
+    def test_locked_admission_store_falls_back_quickly_and_logs_the_error(self):
+        service = self.start_service()
+        with sqlite3.connect(self.fixture.path) as db:
+            db.execute("BEGIN IMMEDIATE")
+            with self.assertLogs("services.live_worker", level="ERROR"):
+                started = time.monotonic()
+                result = service.recommend(42)
+                self.assertLess(time.monotonic() - started, 0.15)
+            self.assertEqual(result.method, "popularity")
+            self.assertEqual(result.preparation_admission, "deferred_storage")
+            db.rollback()
+        self.assertIsNone(self.fixture.queue())
+
+    def test_deadline_fallback_retains_the_admission_outcome(self):
+        service = self.fixture.service()
+        now = [0]
+        fallback = service._live_fallback(42, set(), "live_profile_pending")
+
+        def rank(*_):
+            now[0] = 1
+            return {**fallback, "preparation_attempted": True,
+                    "preparation_wait_ms": 400, "preparation_admission": "admitted"}
+
+        with patch.object(service, "_rank", side_effect=rank):
+            with patch("services.recommendation.time.monotonic", side_effect=lambda: now[0]):
+                result = service.recommend(42)
+        self.assertEqual(result.fallback_reason, "deadline")
+        self.assertEqual(result.preparation_admission, "admitted")
+        self.assertEqual(result.preparation_wait_ms, 400)
 
     def test_dynamic_questions_and_named_movie_fallback_validate_answers(self):
         interpreter = self.fixture.service().cold_start.interpreter

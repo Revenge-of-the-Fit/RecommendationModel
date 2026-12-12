@@ -62,6 +62,8 @@ services:
       COLD_START_WAIT_SECONDS: ${COLD_START_WAIT_SECONDS:-0.4}
       RECOMMENDATION_BUDGET_SECONDS: ${RECOMMENDATION_BUDGET_SECONDS:-0.5}
       PROFILE_QUEUE_SIZE: ${PROFILE_QUEUE_SIZE:-1024}
+      PUBLIC_PREPARATION_LIMIT: ${PUBLIC_PREPARATION_LIMIT:-4}
+      PUBLIC_PREPARATION_WINDOW_SECONDS: ${PUBLIC_PREPARATION_WINDOW_SECONDS:-60}
       METADATA_BASE_URL: ${METADATA_BASE_URL:-http://128.2.24.239:8080}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-${OPENAI_TOKEN:-}}
     ports:
@@ -121,6 +123,7 @@ services:
 
   kafka:
     build: .
+    stop_grace_period: 5m
     # Private configuration is read first; the consumer then switches to UID/GID 10001.
     user: "0:10001"
     # The course broker advertises the host's SSH tunnel on localhost:9092.
