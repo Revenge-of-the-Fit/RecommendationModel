@@ -96,7 +96,10 @@ def audit(db, start, end, *, request_limit=40000, fetch_limit=20000):
         counts["preparation_attempted"] += int(record.get("preparation_attempted") is True)
         methods[str(record.get("serving_method") or "unrecorded")] += 1
         reasons[str(reason or "none")] += 1
-        admissions[str(record.get("preparation_admission") or "unrecorded")] += 1
+        admission = record.get("preparation_admission")
+        admissions[str(admission or (
+            "not_requested" if "preparation_admission" in record else "unrecorded"
+        ))] += 1
         identity = record.get("versions") or {}
         versions[str(identity.get("serving") or "unrecorded")] += 1
         latency = record.get("latency_ms")
@@ -144,6 +147,10 @@ def audit(db, start, end, *, request_limit=40000, fetch_limit=20000):
         ),
         "cold_start_fallback_share": (
             counts["cold_start_fallbacks"] / total if request_covered and total else None
+        ),
+        "deferred_budget_share": (
+            admissions["deferred_budget"] / total
+            if request_covered and total and not admissions["unrecorded"] else None
         ),
         "latency_ms": {
             "rows": len(latencies), "p50": percentile(latencies, 0.5),

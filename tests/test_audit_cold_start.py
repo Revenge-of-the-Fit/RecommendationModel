@@ -70,3 +70,18 @@ def test_capped_tail_or_unreadable_data_cannot_report_complete_rates(tmp_path):
         assert invalid["cold_start_fallback_share"] == 0.5
         with pytest.raises(ValueError):
             audit(db, start, start)
+
+
+def test_post_audit_distinguishes_deferrals_from_no_preparation(tmp_path):
+    path = tmp_path / "events.sqlite3"
+    start = populate(path)
+    with RequestStore(path) as store:
+        store.connection.execute("""
+            UPDATE recommendation_requests SET record_json=json_set(
+                record_json, '$.preparation_admission',
+                CASE WHEN request_id='1' THEN 'deferred_budget' ELSE NULL END)
+        """)
+        store.connection.commit()
+        result = audit(store.connection, start, start + timedelta(minutes=1))
+    assert result["preparation_admissions"] == {"deferred_budget": 1, "not_requested": 1}
+    assert result["deferred_budget_share"] == 0.5

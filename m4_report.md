@@ -53,38 +53,66 @@ after the HTTP response falls back, competing with legitimate signups for worker
 time and external services. Per-user caching and per-process queue limits do not
 bound durable work across both slots.
 
-We propose one shared admission budget for public-triggered preparation, with
-the existing age-filtered fallback when it is exhausted. Request logging and
-recommendation-result events must not bypass it. Signup, watch, and rating
-preparation would retain an independent background path.
+Our control is one shared admission budget for public-triggered preparation,
+with the existing age-filtered fallback when it is exhausted. Request logging
+and recommendation-result events cannot bypass it. Signup, watch, and rating
+preparation retain an independent background path.
 [Data flow and STRIDE findings](M4_SECURITY.md#anticipated-risk)
 
 ## Security analysis and mitigation
 
 **Owner:** Daniel Urbonas
 
-We audited the path from an unprepared public request to durable preparation.
-The worker lock prevents concurrent paid cache misses, but request persistence
-and Kafka recommendation results can still enqueue distinct users. Retry
-backoff limits how soon one job repeats, not how many jobs public traffic can
-create.
+**Reviewer:** William Blackwood
+([review on PR 78](https://github.com/Revenge-of-the-Fit/RecommendationModel/pull/78#pullrequestreview-6309239943))
 
-The [telemetry audit](src/audit_cold_start.py) measures missing-user metadata
-lookups per 1,000 retained backend requests, cold-start fallback frequency, and
-p50/p95/p99 API latency in the same fixed window. It records coverage and both
-serving identities. Missing metadata can reflect real new users or upstream
-delays, and proxy/backend records cannot reliably identify the original caller.
+We used STRIDE to trace requests through both serving slots, metadata, and the
+LLM. Per-user deduplication and the worker lock did not bound durable work across
+distinct IDs. The [audit](src/audit_cold_start.py) measures missing-user lookups,
+cold-start fallbacks, and latency in fixed ten-minute production windows.
 
-The [production baseline](verification/m4-security-before.json) covers December 11,
-07:28:58-07:38:58 UTC. Among 3,284 retained successful requests, there were no
-cold-start fallbacks or preparation attempts. User-metadata fetches had 170
-missing-ID lookups, or **51.77 per 1,000 requests**. API p50/p95/p99 latency was
-19.63/41.91/52.92 ms. Both table tails bracketed the window.
+We deployed the [shared budget](src/storage/live.py) to both APIs and the Kafka
+consumer on December 11. It admits four new public preparations per 60 seconds
+in total and uses the existing safe fallback when exhausted. Request logging
+and recommendation-result events cannot bypass it; signup, watch, and rating
+preparation keeps its own path. Each slot retained its own weights, catalog,
+and unrelated ranking policies.
+[Rollout and live verification](verification/m4-security-rollout.json)
 
-The sample shows missing metadata, but not the anticipated serving degradation.
-Background preparation and retries are ordinary explanations, and metadata
-records cannot identify which public request created a job. Cumulative logging
-failures also mean the retained sample is not guaranteed complete. We propose a
-shared public-work budget and compare its capacity benefit with deferrals,
-fallback frequency, and latency for legitimate cold users.
-[Threat model, audit method, and proposed control](M4_SECURITY.md)
+| Measure | Before, 07:28:58-07:38:58 UTC | After, 08:59-09:09 UTC |
+| --- | ---: | ---: |
+| Retained successful requests | 3,284 / 3,284 | 2,987 / 2,987 |
+| Missing-ID lookups / requested lookups | 170 / 2,173 | 43 / 338 |
+| Missing-user lookups per 1,000 requests | 51.77 | 14.40 |
+| Cold-start fallbacks | 0 | 2 (0.067%) |
+| Ordinary budget deferrals | Not recorded | 0 |
+| API p50 / p95 / p99 | 19.63 / 41.91 / 52.92 ms | 17.73 / 36.57 / 45.31 ms |
+
+Both table tails bracketed their windows. The baseline had cumulative logging
+failures, so it may omit requests. In the after window, all 2,987 accepted writes
+were saved with no failures or rejections; forty readiness checks passed and
+Kafka cursors advanced without a consumer restart.
+[Before](verification/m4-security-before.json) ·
+[After](verification/m4-security-after.json)
+
+Neither window contained a public preparation attempt. The two after fallbacks
+had no descriptions or positive history, not budget exhaustion. Separately, six
+synthetic requests across both live slots produced four admissions and two
+deferrals, all with twenty recommendations. The deferred responses took
+38.02 and 3.77 ms.
+
+The first [after capture](verification/m4-security-transition.json) ran during
+Kafka restart replay. We kept it separately and chose the final window only
+after ingestion caught up and the temporary catch-up consumer drained. We also
+increased the background SQLite wait from one to ten seconds during rollout.
+
+The lower lookup rate does not establish less abuse or better metadata
+availability: the missing share of requested lookups rose from 7.82% to 12.72%.
+New accounts and upstream metadata delays are ordinary explanations, and proxy
+records do not reliably identify the original caller.
+Job selection, delayed legacy refreshes, traffic mix, and the database setting
+also changed. The evidence verifies the live admission bound and continued
+normal serving, not a causal latency gain. A burst can still delay legitimate
+personalization. This sample did not measure that cost because no ordinary
+request attempted preparation.
+[Threat model, methods, results, and limits](M4_SECURITY.md)

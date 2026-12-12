@@ -1,0 +1,354 @@
+{
+  "raw_capture_on_vm": "/home/durbonas/m4-security-evidence-cf40786e9531/m4-security-rollout.json",
+  "raw_capture_sha256": "f3756c5faf7eaf7a7c4a2c907b4484b948f5f343cf3b95c02a80aaff0c801b83",
+  "status": "deployed",
+  "release_id": "cf40786e9531",
+  "application_patch_sha256": "cf40786e95315191831e6cac463582061d86aaaa2f2dc8e1aab02dcd70c464c2",
+  "first_source_change_at_utc": "2026-12-11T07:44:13+00:00",
+  "started_at_utc": "2026-12-11T08:12:37.123847+00:00",
+  "verified_at_utc": "2026-12-11T08:28:07.668962+00:00",
+  "window_start_utc": "2026-12-11T08:59:00+00:00",
+  "window_end_utc": "2026-12-11T09:09:00+00:00",
+  "capture_after_utc": "2026-12-11T09:14:00+00:00",
+  "storage_busy_timeout_seconds": {
+    "before": 1,
+    "after": 10
+  },
+  "running_source_hashes_verified": true,
+  "patch_base_commit": "2d2db06bcb44fb4eaccc6690189ec9989b77d43f",
+  "source_state": "uncommitted reviewed worktree; not a release commit",
+  "services": {
+    "api": {
+      "image_before": "sha256:33ee05bc3abfb3ee0cf8d3a29185b71b6656babdf17b181cfde58d3f53386f86",
+      "image_after": "sha256:0f602618c51d7b5d0a7cad6d210d7a09f2801c364a83b08a84b9f3ceda1eccc2",
+      "rollback_image": "recommendationmodel-cold-start-before-api:cf40786e9531",
+      "release_image": "recommendationmodel-cold-start-api:cf40786e9531",
+      "source_files_sha256": {
+        "src/api/request_logging.py": "ba119d6f5a463b5d72d4049b9f40ded85b324a04dd19035f1d799442d31b7a12",
+        "src/models/serving.py": "b210a37624343629e6330ed27220619524123254c9781e477f290fc2e6011522",
+        "src/models/settings.py": "ccd0601fd9b749f439cc69ee8c63f41f03ef4906409e40885b3131360ba4e689",
+        "src/services/live_worker.py": "933fafabfa5cb7d441d2442652f62ef50a6179c6827e67d98a50f28cabba5f72",
+        "src/services/recommendation.py": "0c342a6032643dd4634345400f2d25592cd1efbefd7fa45e7586ac35be369f4b",
+        "src/storage/database.py": "cb77875fd91db592b8aa9c48ee06708192c9e048c730c0cfc2af28e38a68baf1",
+        "src/storage/live.py": "c2eb40304d17a44cc010899de4b47508b40b176a318ebe8203b81a51d23891d7",
+        "src/storage/requests.py": "231e26a3ea0fc50d54c18d2e492cc38c93b024a167dd9d493cf4526fc782970a"
+      },
+      "source_revision_after": "0c6d935f5ad9b8ad69d5882e655deb3d41044b2c+inc68.2f98a434426cf4112b9f31c404cd864a88b70439+feedback.ac1e7aaf754faf5b1308e3a975add6bdaa66b276+fairness.cbf649a880e1dde1+cold-start.worktree-cf40786e9531",
+      "versions_before": {
+        "model": "sha256:6f87dded4169f4018ad9a3b38bfca1107dad621f32d93977b232a212ca851583",
+        "dataset": "sha256:f45b10a6bd359bdeb5d0ea3aaa0b188fb3748e55b5e11c7caa5035dba2d175b8",
+        "serving": "sha256:6c6225654dda069b4120929b449c73a63f3c7b25dc742653ce6dc4f5537874d8",
+        "training_dataset": "sha256:ee4a5122ac36b8b726416a48b2fdd552a0b2b630c0369ad6a9811ade86a161e1"
+      },
+      "versions_after": {
+        "model": "sha256:6f87dded4169f4018ad9a3b38bfca1107dad621f32d93977b232a212ca851583",
+        "dataset": "sha256:f45b10a6bd359bdeb5d0ea3aaa0b188fb3748e55b5e11c7caa5035dba2d175b8",
+        "serving": "sha256:926891cd2b3673b76f935d1a528f474f06014a45bdda06ce06261e8310ba764a",
+        "training_dataset": "sha256:ee4a5122ac36b8b726416a48b2fdd552a0b2b630c0369ad6a9811ade86a161e1"
+      },
+      "unchanged_ranking_policy": {
+        "policy": "ease-with-profile-and-popularity-fallback",
+        "top_k": 20,
+        "content_policy": {
+          "id": "us-age-v1",
+          "ratings_version": "sha256:912f40812839a360976e8f7525809da3c65b3e40db1fa23378ce87aeb467d713",
+          "under_13_or_unknown": [
+            "G",
+            "PG"
+          ],
+          "teen_additional": [
+            "PG-13"
+          ]
+        },
+        "feedback_rerank": {
+          "id": "popularity-feedback-v1",
+          "cohort_source_model": "sha256:6f87dded4169f4018ad9a3b38bfca1107dad621f32d93977b232a212ca851583",
+          "cohort_version": "sha256:5b1e78bc9b051077192a040dfeb5af2dec3c4b10d40042232af44b6aaabdf1fe",
+          "cohort_title_count": 53,
+          "target_rank": 10,
+          "last_candidate_rank": 20,
+          "relative_score_margin": 0.1
+        },
+        "live_enabled": true,
+        "live_source_id": "cmu-movielog",
+        "live_topic": "movielog2",
+        "cold_start_wait_seconds": 0.4,
+        "recommendation_budget_seconds": 0.5
+      },
+      "admission_settings": {
+        "public_preparation_limit": 4,
+        "public_preparation_window_seconds": 60.0
+      },
+      "verified_at_utc": "2026-12-11T08:20:39.163652+00:00",
+      "persisted_safety_probes": 6,
+      "persisted_model_probe": {
+        "status": "deployed",
+        "request_id": "2aee15b1fb9445fa95b7b0264dc29218",
+        "model_version": "sha256:6f87dded4169f4018ad9a3b38bfca1107dad621f32d93977b232a212ca851583",
+        "served_version": "sha256:926891cd2b3673b76f935d1a528f474f06014a45bdda06ce06261e8310ba764a",
+        "http_ms": 24.507,
+        "recommendations": 20
+      },
+      "logging_at_verification": {
+        "healthy": true,
+        "accepted": 7,
+        "written": 7,
+        "failed": 0,
+        "rejected": 0,
+        "capture_failed": 0,
+        "unavailable": 0,
+        "profile_import_error": null,
+        "last_error": null
+      }
+    },
+    "api-green": {
+      "image_before": "sha256:f7fde12dc68e2d874d1d8cea1c2e8157d8b2418640588ee98275f6beed43cdd0",
+      "image_after": "sha256:76730d8dc7525189ce1c33386c292af709056ce64ce26b9b8f77be0461241b8b",
+      "rollback_image": "recommendationmodel-cold-start-before-api-green:cf40786e9531",
+      "release_image": "recommendationmodel-cold-start-api-green:cf40786e9531",
+      "source_files_sha256": {
+        "src/api/request_logging.py": "659cbdd111306d474f9212ac096d70f5dff06934c665ed78f43a4de0e7c5596d",
+        "src/models/serving.py": "fc94ad4fafdad050f560e649e9196798c7f202c07190a153ebeb28d70f5ce313",
+        "src/models/settings.py": "ccd0601fd9b749f439cc69ee8c63f41f03ef4906409e40885b3131360ba4e689",
+        "src/services/live_worker.py": "933fafabfa5cb7d441d2442652f62ef50a6179c6827e67d98a50f28cabba5f72",
+        "src/services/recommendation.py": "dad107fd432044e6c3261b95a20610a8872a7915a6768c86a1b6c155fd709824",
+        "src/storage/database.py": "cb77875fd91db592b8aa9c48ee06708192c9e048c730c0cfc2af28e38a68baf1",
+        "src/storage/live.py": "c2eb40304d17a44cc010899de4b47508b40b176a318ebe8203b81a51d23891d7",
+        "src/storage/requests.py": "231e26a3ea0fc50d54c18d2e492cc38c93b024a167dd9d493cf4526fc782970a"
+      },
+      "source_revision_after": "0c6d935f5ad9b8ad69d5882e655deb3d41044b2c+inc68.2f98a434426cf4112b9f31c404cd864a88b70439+cold-start.worktree-cf40786e9531",
+      "versions_before": {
+        "model": "sha256:929f3381822ab26b74cbfd81ebe5ebede2a3074d352aede6be0b2b75b6c135f5",
+        "dataset": "sha256:f45b10a6bd359bdeb5d0ea3aaa0b188fb3748e55b5e11c7caa5035dba2d175b8",
+        "serving": "sha256:c4d6477c97d0f054b24aa1dc3bce5c8351b47e32e43b585570d218c98b01d3cc",
+        "training_dataset": "sha256:14584db07c9c373052c321f2fe4b0d2dd13ed5abaf76bb020e239bf2581fe364"
+      },
+      "versions_after": {
+        "model": "sha256:929f3381822ab26b74cbfd81ebe5ebede2a3074d352aede6be0b2b75b6c135f5",
+        "dataset": "sha256:f45b10a6bd359bdeb5d0ea3aaa0b188fb3748e55b5e11c7caa5035dba2d175b8",
+        "serving": "sha256:cb35ea85e2fc98d18bf6a31b61acaefcab5b8098e510aa2775ba6af038d10bd6",
+        "training_dataset": "sha256:14584db07c9c373052c321f2fe4b0d2dd13ed5abaf76bb020e239bf2581fe364"
+      },
+      "unchanged_ranking_policy": {
+        "policy": "ease-with-profile-and-popularity-fallback",
+        "top_k": 20,
+        "content_policy": {
+          "id": "us-age-v1",
+          "ratings_version": "sha256:912f40812839a360976e8f7525809da3c65b3e40db1fa23378ce87aeb467d713",
+          "under_13_or_unknown": [
+            "G",
+            "PG"
+          ],
+          "teen_additional": [
+            "PG-13"
+          ]
+        },
+        "live_enabled": true,
+        "live_source_id": "cmu-movielog",
+        "live_topic": "movielog2",
+        "cold_start_wait_seconds": 0.4,
+        "recommendation_budget_seconds": 0.5
+      },
+      "admission_settings": {
+        "public_preparation_limit": 4,
+        "public_preparation_window_seconds": 60.0
+      },
+      "verified_at_utc": "2026-12-11T08:28:05.041423+00:00",
+      "persisted_safety_probes": 6,
+      "persisted_model_probe": {
+        "status": "deployed",
+        "request_id": "85e0f68b0ee245718d7eb3cf1394cf3e",
+        "model_version": "sha256:929f3381822ab26b74cbfd81ebe5ebede2a3074d352aede6be0b2b75b6c135f5",
+        "served_version": "sha256:cb35ea85e2fc98d18bf6a31b61acaefcab5b8098e510aa2775ba6af038d10bd6",
+        "http_ms": 23.781,
+        "recommendations": 20
+      },
+      "logging_at_verification": {
+        "healthy": true,
+        "accepted": 7,
+        "written": 7,
+        "failed": 0,
+        "rejected": 0,
+        "capture_failed": 0,
+        "unavailable": 0,
+        "profile_import_error": null,
+        "last_error": null
+      }
+    },
+    "kafka": {
+      "image_before": "sha256:4857e752eb0fc7b105ed42c81cfbacdf049073f9dad44d0418a8f13682f54e1c",
+      "image_after": "sha256:fe0a45254a74fddea0a5d2e4621d93d5830bfc9b3c442acc2304070900054bae",
+      "rollback_image": "recommendationmodel-cold-start-before-kafka:cf40786e9531",
+      "release_image": "recommendationmodel-cold-start-kafka:cf40786e9531",
+      "source_files_sha256": {
+        "src/storage/database.py": "cb77875fd91db592b8aa9c48ee06708192c9e048c730c0cfc2af28e38a68baf1",
+        "src/storage/live.py": "c2eb40304d17a44cc010899de4b47508b40b176a318ebe8203b81a51d23891d7",
+        "src/storage/requests.py": "231e26a3ea0fc50d54c18d2e492cc38c93b024a167dd9d493cf4526fc782970a"
+      },
+      "source_revision_after": "unknown"
+    }
+  },
+  "switches": [
+    {
+      "status": "deployed",
+      "switched_at": "2026-12-11T08:20:40.274838+00:00",
+      "primary": "blue",
+      "public_probes": {
+        "blue": {
+          "request_id": "9035e49c83d24b2e9493b55259558110",
+          "served_version": "sha256:926891cd2b3673b76f935d1a528f474f06014a45bdda06ce06261e8310ba764a",
+          "recommendations": 20,
+          "http_ms": 7.001
+        }
+      }
+    },
+    {
+      "status": "deployed",
+      "switched_at": "2026-12-11T08:28:06.120958+00:00",
+      "primary": "blue",
+      "public_probes": {
+        "blue": {
+          "request_id": "1fa705e0ab2b4205925aa5e7bd84e926",
+          "served_version": "sha256:926891cd2b3673b76f935d1a528f474f06014a45bdda06ce06261e8310ba764a",
+          "recommendations": 20,
+          "http_ms": 11.719
+        }
+      }
+    }
+  ],
+  "earlier_attempt": {
+    "verification_failed_at_utc": "2026-12-11T08:01:06.519517+00:00",
+    "verification_error": "HTTP 503 from storage-health verification",
+    "failed_candidate_promoted": false,
+    "recovery": "Verified prior green image served while prior blue restarted",
+    "legacy_primary_logging_observation": {
+      "baseline_failure_counter": 673,
+      "observed_failure_counter": 676,
+      "observed_at_utc": "2026-12-11T08:04:40+00:00",
+      "additional_failed_log_records": 3,
+      "scope": "startup and recovery interval, outside the final after window"
+    },
+    "recovery_primary": "green",
+    "recovery_switched_at": "2026-12-11T08:09:20.098071+00:00"
+  },
+  "controlled_admission_probe": {
+    "started_at_utc": "2026-12-11T08:28:06.599497+00:00",
+    "finished_at_utc": "2026-12-11T08:28:07.256745+00:00",
+    "synthetic_requests": 6,
+    "admitted": 4,
+    "deferred_budget": 2,
+    "ordinary_traffic_sample": false,
+    "response_methods": {
+      "popularity": 6
+    },
+    "recommendation_counts": {
+      "20": 6
+    },
+    "responses": [
+      {
+        "service": "api",
+        "admission": "admitted",
+        "http_ms": 32.47043211013079
+      },
+      {
+        "service": "api-green",
+        "admission": "admitted",
+        "http_ms": 44.58916466683149
+      },
+      {
+        "service": "api",
+        "admission": "admitted",
+        "http_ms": 406.0843363404274
+      },
+      {
+        "service": "api-green",
+        "admission": "admitted",
+        "http_ms": 10.054126381874084
+      },
+      {
+        "service": "api",
+        "admission": "deferred_budget",
+        "http_ms": 38.01890183240175
+      },
+      {
+        "service": "api-green",
+        "admission": "deferred_budget",
+        "http_ms": 3.7711281329393387
+      }
+    ]
+  },
+  "ingestion_recovery": {
+    "temporary_consumer_started_at_utc": "2026-12-11T08:33:18+00:00",
+    "offsets_reset": false,
+    "temporary_consumer_removed": true,
+    "stop_grace_seconds": 300,
+    "steady_state_verified_at_utc": "2026-12-11T08:58:36.919591+00:00",
+    "temporary_consumer_exit_code": 0,
+    "temporary_consumer_exited_at_utc": "2026-12-11T08:57:34+00:00",
+    "checks_recorded": 22,
+    "initial_processing_lag": [
+      1466358,
+      1514825
+    ],
+    "final_checks": [
+      {
+        "observed_at_utc": "2026-12-11T08:58:06.245492+00:00",
+        "processing_lag": {
+          "0": 425,
+          "1": 462
+        },
+        "retained_event_age_seconds": [
+          1.126397,
+          1.126054
+        ],
+        "controlled_jobs_pending": 0,
+        "current": true
+      },
+      {
+        "observed_at_utc": "2026-12-11T08:58:21.913114+00:00",
+        "processing_lag": {
+          "0": 299,
+          "1": 302
+        },
+        "retained_event_age_seconds": [
+          0.777084,
+          0.779989
+        ],
+        "controlled_jobs_pending": 0,
+        "current": true
+      }
+    ]
+  },
+  "transition_observation_window": {
+    "window_start_utc": "2026-12-11T08:29:00+00:00",
+    "window_end_utc": "2026-12-11T08:39:00+00:00",
+    "capture_after_utc": "2026-12-11T08:44:00+00:00"
+  },
+  "post_observation_ingestion_check": {
+    "observed_at_utc": "2026-12-11T09:26:59.334951+00:00",
+    "latest_retained_rows": [
+      [
+        0,
+        2520250642,
+        "2026-12-11T09:26:59+00:00"
+      ],
+      [
+        1,
+        2520250707,
+        "2026-12-11T09:26:59+00:00"
+      ]
+    ],
+    "event_age_seconds": [
+      0.334951,
+      0.334951
+    ]
+  },
+  "consumer_grace_applied": {
+    "started_at_utc": "2026-12-11T09:21:45.748034+00:00",
+    "completed_at_utc": "2026-12-11T09:22:10.772762+00:00",
+    "prior_exit_code": 0,
+    "stop_timeout_seconds": 300,
+    "image_unchanged": true,
+    "offsets_reset": false
+  }
+}

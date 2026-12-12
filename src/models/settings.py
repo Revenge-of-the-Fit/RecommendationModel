@@ -34,6 +34,8 @@ class ServingSettings(BaseModel):
     cold_start_wait_seconds: float = Field(default=0.4, ge=0, le=0.4, allow_inf_nan=False)
     recommendation_budget_seconds: float = Field(default=0.5, gt=0, le=0.5, allow_inf_nan=False)
     profile_queue_size: int = Field(default=1024, gt=0)
+    public_preparation_limit: int = Field(default=4, ge=0)
+    public_preparation_window_seconds: float = Field(default=60, gt=0, allow_inf_nan=False)
 
     @classmethod
     def from_environment(cls) -> "ServingSettings":

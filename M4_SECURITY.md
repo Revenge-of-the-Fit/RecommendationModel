@@ -2,7 +2,11 @@
 
 **Owner:** Daniel Urbonas
 
-[Issue 62](https://github.com/Revenge-of-the-Fit/RecommendationModel/issues/62)
+[Issue 62](https://github.com/Revenge-of-the-Fit/RecommendationModel/issues/62) ·
+[Issue 63](https://github.com/Revenge-of-the-Fit/RecommendationModel/issues/63)
+
+The audit below describes the baseline. The deployed control and production
+comparison follow it.
 
 ## Anticipated risk
 
@@ -130,16 +134,81 @@ be attributed one-to-one to requests. The denominator counts backend attempts;
 a gateway retry can appear twice. API timings exclude gateway and network delay,
 and proxy addresses do not reliably identify the original caller.
 
-## Proposed mitigation and tradeoff
+## Mitigation decision
 
-We propose one public-preparation budget shared by both slots, starting at four
-new preparations per 60-second fixed window. Exhausted requests would use the
+We chose one public-preparation budget shared by both slots, starting at four
+new preparations per 60-second fixed window. Exhausted requests use the
 existing age-filtered fallback without waiting. Request logging and
-recommendation-result events must not bypass the budget. Signup, watch, and
-rating preparation would keep its own background path.
+recommendation-result events cannot bypass the budget. Signup, watch, and
+rating preparation keeps its own background path.
 
-This would reduce the amount of work that public requests can create, whether
+This reduces the amount of work that public requests can create, whether
 or not the audit finds an attack. The cost is slower personalization for some
-legitimate cold users. A production comparison should therefore measure
+legitimate cold users. The production comparison therefore measures
 deferrals, fallback frequency, and latency together, rather than treating fewer
 metadata calls as an improvement on its own.
+
+## Implemented mitigation
+
+[Admission](src/storage/live.py) checks and increments one SQLite budget
+atomically across both API processes. Sharing a pending job does not spend
+another unit. The budget survives restarts; clock rollback does not reset it.
+Fixed windows can allow two bursts near a boundary.
+
+The [worker](src/services/live_worker.py) consumes an admission before external
+I/O, so a failed public attempt needs a new admission to retry. Exhausted
+requests use the fast fallback. Request logging and new recommendation-result
+events no longer queue work. Signup, watch, and rating jobs remain independent,
+and background work gets a turn after every urgent job.
+
+The [tests](tests/test_cold_start_budget.py) check the two-process bound, sharing,
+window/restart behavior, migration, retries, and Kafka bypasses.
+[Service tests](tests/test_first_request.py) check fast fallback and Kafka
+progress after public exhaustion. Admission outcomes are also
+[logged and tested](tests/test_api_logging.py).
+
+## Production results and tradeoffs
+
+We deployed both APIs and the consumer on December 11. Each slot passed six
+age-safety probes with twenty distinct eligible movies and stored request
+records. The weights, catalog, and unrelated ranking policies stayed unchanged.
+The [receipt](verification/m4-security-rollout.json) records both serving
+identities, image/source hashes, and verification results.
+
+Six synthetic requests alternated between the live slots: four were admitted
+and two deferred, all returning twenty movies. Deferred responses took 38.02
+and 3.77 ms. One admitted response waited 406.08 ms. This verifies the shared
+limit, not personalization quality for real new users.
+
+The first rollout hit SQLite contention and failed storage-health verification
+without promoting that candidate. Old blue's failed-write count rose from 673
+to 676 during retries. We increased the background database wait from one to
+ten seconds; public admission retains a 20 ms lock timeout.
+
+Kafka restart replay made the first
+[after sample](verification/m4-security-transition.json) unsuitable as the
+main comparison. A temporary second consumer caught up without offset resets,
+then drained and exited. One-consumer checks showed lag below 500 records per
+partition and retained events under two seconds old. Five-minute graceful
+shutdown now lets watch buffers drain before stopping.
+
+The final [after window](verification/m4-security-after.json), **08:59-09:09 UTC**,
+had 2,987 successful responses, 14.40 missing-ID lookups per 1,000 requests,
+and p95 latency of 36.57 ms. All accepted writes persisted, forty readiness
+checks passed, and Kafka cursors advanced without a restart. No ordinary
+request attempted preparation or was budget-deferred. Both generic responses
+had `no_description_or_positive_history`.
+[Full before/after table](m4_report.md#security-analysis-and-mitigation)
+
+The missing share of requested lookups rose from 7.82% to 12.72%, despite fewer
+lookups overall. Job selection, traffic mix, delayed legacy refreshes, and the
+database setting changed too. We cannot attribute the lower lookup rate or
+latency solely to the budget, or conclude that attacks declined.
+
+Public-only profiles can now wait for a qualifying event before refreshing.
+The migration retains unprepared jobs with old Kafka priorities, including
+older recommendation jobs; other legacy jobs need a new admission or event.
+That protects capacity but can delay legitimate personalization. The quiet
+sample cannot measure the cost of a cold-user burst. Forged Kafka events and
+general HTTP floods are outside this control.
+[Rollout and capture commands](DEPLOYMENT.md#m4-cold-start-admission-control)

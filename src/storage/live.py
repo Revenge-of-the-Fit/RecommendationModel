@@ -1,4 +1,5 @@
 import json
+import math
 import sqlite3
 import time
 from datetime import datetime, timezone
@@ -13,8 +14,9 @@ def queue_user(connection, user_id, priority=1):
         return
     # Repeated activity raises priority without bypassing retry or refresh deadlines.
     connection.execute("""
-        INSERT INTO live_users(user_id, priority) VALUES (?, ?)
-        ON CONFLICT(user_id) DO UPDATE SET priority=min(priority, excluded.priority)
+        INSERT INTO live_users(user_id, priority, event_backed) VALUES (?, ?, 1)
+        ON CONFLICT(user_id) DO UPDATE SET
+            priority=min(priority, excluded.priority), event_backed=1
     """, (user_id, priority))
 
 
@@ -23,6 +25,10 @@ def project_event(connection, source_id, topic, partition, offset, parsed, broke
         return
     user_id = parsed["user_id"]
     kind = parsed.get("event_type")
+    # Recommendation telemetry can be caused by the same public request. It must
+    # not promote deferred public work into the independent Kafka preparation lane.
+    if kind not in ("account_created", "watch", "rating"):
+        return
     queue_user(connection, user_id, 0 if kind == "account_created" else 2)
     if kind not in ("watch", "rating") or not parsed.get("movie_id"):
         return
@@ -90,9 +96,52 @@ def merge_history(model, user_id, history):
 
 
 class LiveStore:
-    def __init__(self, path):
-        self.connection = open_database(path)
+    def __init__(self, path, busy_timeout=1.0):
+        self.connection = open_database(path, busy_timeout)
         self.connection.row_factory = sqlite3.Row
+
+    def admit_public(self, user_id, limit, window_seconds, *, now=None):
+        """One fixed-window budget, atomically shared by both API processes."""
+        now = time.time() if now is None else now
+        if (type(limit) is not int or limit < 0 or type(window_seconds) not in (int, float)
+                or not math.isfinite(window_seconds) or window_seconds <= 0):
+            raise ValueError("Invalid public preparation budget")
+        with self.connection:
+            self.connection.execute("BEGIN IMMEDIATE")
+            job = self.connection.execute(
+                "SELECT next_attempt_at, request_pending FROM live_users WHERE user_id=?", (user_id,),
+            ).fetchone()
+            if job is not None:
+                if job["request_pending"]:
+                    return "shared"
+                if job["next_attempt_at"] > now:
+                    return "cooldown"
+            budget = self.connection.execute("SELECT * FROM cold_start_budget WHERE id=1").fetchone()
+            started = budget["window_started_at"] if budget is not None else now
+            used = budget["admitted"] if budget is not None else 0
+            if now - started >= window_seconds:
+                started, used = now, 0
+            if used >= limit:
+                return "deferred_budget"
+            self.connection.execute("""
+                INSERT INTO cold_start_budget VALUES (1, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    window_started_at=excluded.window_started_at, admitted=excluded.admitted
+            """, (started, used + 1))
+            self.connection.execute("""
+                INSERT INTO live_users(user_id, request_pending) VALUES (?, 1)
+                ON CONFLICT(user_id) DO UPDATE SET request_pending=1
+            """, (user_id,))
+        return "admitted"
+
+    def claim_public(self, user_id, cooldown_seconds, *, now):
+        # Consume the admission before external I/O. A crash must not turn it into
+        # an unlimited background retry, or allow the other slot to duplicate it.
+        with self.connection:
+            self.connection.execute("""
+                UPDATE live_users SET request_pending=0, next_attempt_at=?
+                WHERE user_id=? AND event_backed=0
+            """, (now + cooldown_seconds, user_id))
 
     def enqueue(self, user_id, priority=1):
         with self.connection:
@@ -132,8 +181,9 @@ class LiveStore:
         parameters.append(limit)
         rows = self.connection.execute("""
             SELECT u.* FROM live_users u WHERE u.next_attempt_at<=?
+                AND (u.event_backed=1 OR u.request_pending=1)
         """ + selected + """
-            ORDER BY u.priority,
+            ORDER BY u.event_backed DESC, u.priority,
                 CASE WHEN u.priority<2 THEN (
                     SELECT r.started_at FROM recommendation_requests r WHERE r.user_id=u.user_id
                     ORDER BY r.started_at DESC, r.request_id DESC LIMIT 1
@@ -162,7 +212,7 @@ class LiveStore:
         with self.connection:
             self.connection.execute("""
                 UPDATE live_users SET record_json=?, interpretation_version=?, next_attempt_at=?,
-                    attempts=0, last_error=NULL, priority=2 WHERE user_id=?
+                    attempts=0, last_error=NULL, priority=2, request_pending=0 WHERE user_id=?
             """, (payload, interpretation_version, (time.time() if now is None else now) + refresh_seconds, user_id))
 
     def fail(self, user_id, error_type, transient, refresh_seconds, now=None):
@@ -171,7 +221,7 @@ class LiveStore:
         delay = min(300, 2 ** min(attempts, 9)) if transient else refresh_seconds
         with self.connection:
             self.connection.execute("""
-                UPDATE live_users SET attempts=?, last_error=?, next_attempt_at=? WHERE user_id=?
+                UPDATE live_users SET attempts=?, last_error=?, next_attempt_at=?, request_pending=0 WHERE user_id=?
             """, (attempts, error_type, (time.time() if now is None else now) + delay, user_id))
 
     def close(self):
