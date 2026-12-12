@@ -118,3 +118,21 @@ normal serving, not a causal latency gain. A burst can still delay legitimate
 personalization. This sample did not measure that cost because no ordinary
 request attempted preparation.
 [Threat model, methods, results, and limits](M4_SECURITY.md)
+
+## Incident postmortem
+
+Course staff reported explicit movie recommendations to children on December 1 at 20:30 ET. Sara Santini led the response, William Blackwood handled engineering, and the team moved coordination into a dedicated Slack channel at 20:47 ET. User age was available, but the recommender used neither age nor movie certifications to decide what to serve. The team chose to keep serving minors and users of unknown age from a 50-title, studio-sourced PG allowlist while building a permanent filter. Containment went live at 22:28 ET, 1 hour 58 minutes after the report. [Incident timeline](postmortem-incident-2026-12-01.md) · [Containment issue](https://github.com/Revenge-of-the-Fit/RecommendationModel/issues/67)
+
+The permanent filter uses US film certifications to retain age-eligible ranked picks and replace ineligible ones, including on the deadline fallback. Deployment checks verified it at 00:56:37 UTC on December 3. Both API slots passed regular and fast-fallback probes for children, teenagers, and users of unknown age. The public gateway passed regular probes for all three groups, and every probe returned 20 distinct eligible movies. The team reported resolution at 23:05 ET on December 2. [Permanent implementation](https://github.com/Revenge-of-the-Fit/RecommendationModel/pull/69) · [Rollout and audit evidence](M4_CONTENT_SAFETY.md#production-results)
+
+Each audit window contained 2,000 retained HTTP 200 responses. The table counts individual movie appearances in served slates for known minors.
+
+| Production sample (UTC) | Known over age limit | Unknown certification | Slates shorter than 20 |
+| --- | ---: | ---: | ---: |
+| Dec 1, 04:38–05:42, before containment | 258 / 500 | 64 | 0 / 25 |
+| Dec 2, 17:55–17:59, temporary PG list | 0 / 680 | 274 | 0 / 34 |
+| Dec 3, 00:57–01:00, permanent filter | 0 / 440 | 0 | 0 / 22 |
+
+During containment, all 54 sampled requests for minors or users of unknown age received full slates from the allowlist. Direct probes against both slots and the gateway confirmed 20 distinct PG titles for each of those groups. The audit catalog independently matched 406 of 680 movie appearances for known minors to PG. The remaining 274 had studio-sourced PG entries on the allowlist. After permanent rollout, the two unknown-age requests each received 20 G or PG movies. The filter replaced 327 titles across 24 minor or unknown-age requests and kept every sampled slate at 20. The audits measure titles served. Actual viewing was outside their scope. [Per-group counts and probe details](M4_CONTENT_SAFETY.md#production-results)
+
+At the December 3 blameless postmortem, the team identified clear response roles and a single channel as strengths. Readiness monitoring had missed unsafe output, and a concurrent storage problem complicated diagnosis. The updated plan requires age-suitability probes on both slots, including the deadline fallback, and before-and-after samples. It also requires recording the response timeline and retaining traffic on a verified protected slot if a check fails. [Full postmortem](postmortem-incident-2026-12-01.md) · [Updated response plan](INCIDENT_RESPONSE.md#after-the-incident)
