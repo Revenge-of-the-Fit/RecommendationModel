@@ -63,6 +63,9 @@ preparation retain an independent background path.
 
 **Owner:** Daniel Urbonas
 
+**Reviewer:** William Blackwood
+([review on PR 78](https://github.com/Revenge-of-the-Fit/RecommendationModel/pull/78#pullrequestreview-6309239943))
+
 We used STRIDE to trace requests through both serving slots, metadata, and the
 LLM. Per-user deduplication and the worker lock did not bound durable work across
 distinct IDs. The [audit](src/audit_cold_start.py) measures missing-user lookups,
